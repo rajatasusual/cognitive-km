@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798245380377,
+      "tag": "0000_create_cognitive_km_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798247361411,
+      "tag": "0001_enforce_knowledge_boundaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798295213994,
+      "tag": "0002_source_metadata_and_inquiries",
+      "breakpoints": true
+    }
+  ]
+}
