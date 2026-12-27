@@ -1,0 +1,153 @@
+/*
+ * Cognitive KM tokens. The comment beside each token is its role; the showcase
+ * reads names and roles from this file, so keep one token per line.
+ */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../../assets/fonts/inter-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../../assets/fonts/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: light;
+
+  /* @group color-surface */
+  --ckm-bg: #f6f7f5; /* App canvas */
+  --ckm-surface: #ffffff; /* Panels, cards and controls */
+  --ckm-surface-muted: #f0f3f1; /* Recessed areas and hover fills */
+  --ckm-surface-raised: #ffffff; /* Content lifted above a panel */
+  --ckm-border: #dfe5e1; /* Dividers and panel edges */
+  --ckm-border-strong: #c7d2cc; /* Buttons, hover edges and relationship lines */
+  --ckm-border-control: #7d8c85; /* Edge that identifies an input */
+
+  /* @group color-text */
+  --ckm-ink: #172923; /* Titles and primary text */
+  --ckm-ink-soft: #43564e; /* Summaries and supporting text */
+  --ckm-muted: #5f6e67; /* Metadata, captions and placeholders */
+
+  /* @group color-primary */
+  --ckm-primary: #176b5b; /* Primary action and active pathway */
+  --ckm-primary-hover: #115648; /* Primary action, hovered */
+  --ckm-primary-soft: #e4f1ed; /* Selected or active background */
+  --ckm-on-primary: #ffffff; /* Text and icons on primary */
+  --ckm-focus: #2b8a78; /* Keyboard focus ring */
+
+  /* @group color-semantic */
+  --ckm-info: #356b9a; /* Neutral guidance */
+  --ckm-info-soft: #eaf2f8; /* Neutral guidance background */
+  --ckm-success: #28734e; /* Verified by a person */
+  --ckm-success-soft: #e8f4ec; /* Verified background */
+  --ckm-warning: #94620b; /* Review, uncertainty and pending validation */
+  --ckm-warning-soft: #fff4dc; /* Review background */
+  --ckm-danger: #a63b37; /* Critical risk or error only */
+  --ckm-danger-soft: #fbeceb; /* Critical background */
+  --ckm-inferred: #7054a1; /* Machine-derived, not yet confirmed */
+  --ckm-inferred-soft: #f1edfa; /* Machine-derived background */
+
+  /* @group font */
+  --ckm-font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; /* All interface text */
+  --ckm-font-mono: "SFMono-Regular", Consolas, ui-monospace, monospace; /* Identifiers and code */
+
+  /* @group text */
+  --ckm-text-xs: 11px; /* Eyebrows, tags and captions */
+  --ckm-text-sm: 12px; /* Metadata and compact controls */
+  --ckm-text-md: 14px; /* Body text and controls */
+  --ckm-text-lg: 16px; /* Entity titles */
+  --ckm-text-xl: 20px; /* Section headings */
+  --ckm-text-2xl: 26px; /* Page titles */
+
+  /* @group weight */
+  --ckm-weight-regular: 400; /* Body text */
+  --ckm-weight-medium: 500; /* Navigation and controls */
+  --ckm-weight-semibold: 650; /* Tags and emphasis */
+  --ckm-weight-bold: 700; /* Titles and eyebrows */
+
+  /* @group leading */
+  --ckm-leading-tight: 1.2; /* Page and section titles */
+  --ckm-leading-normal: 1.45; /* Everything else */
+
+  /* @group tracking */
+  --ckm-tracking-tight: -0.03em; /* Page titles */
+  --ckm-tracking-wide: 0.08em; /* Eyebrows */
+
+  /* @group space */
+  --ckm-space-0-5: 2px; /* Optical adjustments */
+  --ckm-space-1: 4px; /* Icon to label */
+  --ckm-space-2: 8px; /* Inside compact controls */
+  --ckm-space-3: 12px; /* Between related items */
+  --ckm-space-4: 16px; /* Panel padding and grid gaps */
+  --ckm-space-5: 20px; /* Header padding */
+  --ckm-space-6: 24px; /* Page padding */
+  --ckm-space-8: 32px; /* Between sections */
+  --ckm-space-10: 40px; /* Between page regions */
+
+  /* @group radius */
+  --ckm-radius-sm: 7px; /* Small marks and inline code */
+  --ckm-radius-md: 11px; /* Buttons, inputs and nav items */
+  --ckm-radius-lg: 16px; /* Panels and cards */
+  --ckm-radius-xl: 22px; /* Large framed regions */
+  --ckm-radius-full: 999px; /* Tags, pills and meters */
+
+  /* @group shadow */
+  --ckm-shadow-sm: 0 1px 2px rgba(20, 40, 32, 0.05); /* Resting panels */
+  --ckm-shadow-md: 0 8px 24px rgba(20, 40, 32, 0.08); /* Raised or floating content */
+
+  /* @group size */
+  --ckm-icon-sm: 14px; /* Icons in tags and labels */
+  --ckm-icon-md: 16px; /* Icons in controls */
+  --ckm-icon-lg: 20px; /* Icons in notices and empty states */
+  --ckm-control-sm: 32px; /* Compact control height */
+  --ckm-control-md: 40px; /* Default control height */
+  --ckm-header-height: 56px; /* Shell top bar */
+  --ckm-nav-width: 228px; /* Shell navigation */
+  --ckm-nav-width-compact: 190px; /* Shell navigation on tablet */
+  --ckm-context-width: 290px; /* Shell context panel */
+  --ckm-edge-width: 200px; /* Relationship label column in the map */
+  --ckm-date-width: 88px; /* Date column in the timeline */
+
+  /* @group motion */
+  --ckm-motion-fast: 120ms ease; /* Hover and press */
+  --ckm-motion-standard: 160ms ease; /* Selection and expansion */
+}
+
+[data-ckm-theme="dark"] {
+  color-scheme: dark;
+  --ckm-bg: #111a17;
+  --ckm-surface: #18231e;
+  --ckm-surface-muted: #202d27;
+  --ckm-surface-raised: #1d2a24;
+  --ckm-border: #304139;
+  --ckm-border-strong: #43564d;
+  --ckm-border-control: #6b7e74;
+  --ckm-ink: #edf4ef;
+  --ckm-ink-soft: #c0cec5;
+  --ckm-muted: #98a89f;
+  --ckm-primary: #71c6b0;
+  --ckm-primary-hover: #8bd7c3;
+  --ckm-primary-soft: #203d34;
+  --ckm-on-primary: #111a17;
+  --ckm-focus: #8bd7c3;
+  --ckm-info: #8ab8df;
+  --ckm-info-soft: #203343;
+  --ckm-success: #83c99d;
+  --ckm-success-soft: #203a2b;
+  --ckm-warning: #e5bd69;
+  --ckm-warning-soft: #40351f;
+  --ckm-danger: #ed9994;
+  --ckm-danger-soft: #442725;
+  --ckm-inferred: #b7a3e6;
+  --ckm-inferred-soft: #342b49;
+  --ckm-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --ckm-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
