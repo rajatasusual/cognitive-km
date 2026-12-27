@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { ContextHeader, Panel, Tag } from "@/design-system/design-system---cognitive-km-83294a";
 
 const DESCRIPTION =
   "Capture what you observe, connect it, propose hypotheses and review them against evidence — with every change kept on record.";
@@ -44,31 +45,22 @@ const STEPS = [
 
 function Index() {
   return (
-    <main className="min-h-screen bg-background">
-      <div className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-16">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">Cognitive KM · Prototype</p>
-        <h1 className="mt-6 max-w-3xl text-4xl leading-[1.08] font-medium text-foreground sm:text-6xl">
-          Knowledge that remembers how it came to be believed.
-        </h1>
-        <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-          A private workspace that develops, challenges and preserves your understanding — instead
-          of filing documents away and hoping search finds them.
-        </p>
-        <div className="mt-8">
-          <Button asChild size="lg">
-            <Link to="/knowledge">Open your workspace</Link>
-          </Button>
-        </div>
-
-        <ol className="mt-16 grid gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-2">
-          {STEPS.map((s) => (
-            <li key={s.n} className="bg-card p-6">
-              <span className="font-mono text-xs text-primary">{s.n}</span>
-              <h2 className="mt-2 text-2xl font-medium">{s.title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
-            </li>
-          ))}
-        </ol>
+    <main className="km-public">
+      <div className="km-flow">
+        <div><Tag variant="info">Cognitive KM · Prototype</Tag></div>
+        <ContextHeader
+          breadcrumbs={[]}
+          title="Knowledge that remembers how it came to be believed."
+          description="A private workspace that develops, challenges and preserves your understanding — instead of filing documents away and hoping search finds them."
+        />
+        <div><Link to="/knowledge" className={buttonVariants()}>Open your workspace</Link></div>
+      </div>
+      <div className="km-public-steps">
+        {STEPS.map((s) => (
+          <Panel key={s.n} title={s.title} headingLevel={2} variant={s.n === "01" ? "raised" : "default"} padding="lg" actions={<Tag variant="outline">{s.n}</Tag>}>
+            <p className="ckm-body">{s.text}</p>
+          </Panel>
+        ))}
       </div>
     </main>
   );

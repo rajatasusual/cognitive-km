@@ -1,10 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 
-import { Button } from "@/components/ui/button";
+import { ArchitectureNav, Button, CognitiveShell } from "@/design-system/design-system---cognitive-km-83294a";
 import { supabase } from "@/integrations/supabase/client";
 import { accessQuery } from "@/lib/admin-queries";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -29,11 +28,9 @@ const NAV = [
 
 function Shell() {
   const { userEmail, access } = Route.useRouteContext();
-  const wide = useRouterState({ select: (s) => /^\/(platform|admin)(\/|$)/.test(s.location.pathname) });
-  const width = wide ? "max-w-7xl" : "max-w-5xl";
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isPlatform = access.platform.includes("tenant.view.platform");
   const isAdmin = access.tenants.some((t) => t.permissions.includes("dashboard.view.tenant"));
-  const adminLink = "border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground";
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -44,51 +41,23 @@ function Shell() {
     await navigate({ to: "/auth", replace: true });
   }
 
+  const items = [...NAV, ...(isAdmin ? [{ to: "/admin" as const, label: "Admin" }] : []), ...(isPlatform ? [{ to: "/platform" as const, label: "Platform" }] : [])];
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className={cn("mx-auto px-4 sm:px-8", width)}>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3">
-            <Link to="/knowledge" className="truncate font-serif text-xl font-medium">
-              Cognitive KM
-            </Link>
-            <div className="flex items-center gap-3">
-              <span className="hidden max-w-48 truncate text-xs text-muted-foreground sm:inline">
-                {userEmail}
-              </span>
-              <Button variant="outline" size="sm" onClick={() => void signOut()}>
-                Sign out
-              </Button>
-            </div>
-          </div>
-          <nav aria-label="Sections" className="-mb-px flex gap-1 overflow-x-auto">
-            {NAV.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
-                activeProps={{ className: "border-primary! text-foreground! font-medium" }}
-              >
-                {item.label}
-              </Link>
-            ))}
-            {isAdmin || isPlatform ? <span aria-hidden="true" className="mx-1 my-2 w-px bg-border" /> : null}
-            {isAdmin ? (
-              <Link to="/admin" className={adminLink} activeProps={{ className: "border-primary! text-foreground! font-medium" }}>
-                Admin
-              </Link>
-            ) : null}
-            {isPlatform ? (
-              <Link to="/platform" className={adminLink} activeProps={{ className: "border-primary! text-foreground! font-medium" }}>
-                Platform
-              </Link>
-            ) : null}
-          </nav>
-        </div>
-      </header>
-      <main className={cn("mx-auto px-4 py-6 sm:px-8 sm:py-8", width)}>
-        <Outlet />
-      </main>
-    </div>
+    <CognitiveShell
+      context={pathname.startsWith("/platform") ? "Platform administration" : pathname.startsWith("/admin") ? "Organisation administration" : `Private knowledge · ${userEmail}`}
+      navigation={<ArchitectureNav heading="Sections" items={items.map((item) => ({
+        label: item.label,
+        href: item.to,
+        active: pathname === item.to || pathname.startsWith(`${item.to}/`),
+        onClick: (event) => {
+          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          void navigate({ to: item.to });
+        },
+      }))} />}
+      actions={<Button size="sm" onClick={() => void signOut()}>Sign out</Button>}
+    >
+      <Outlet />
+    </CognitiveShell>
   );
 }

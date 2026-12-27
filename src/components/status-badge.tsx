@@ -1,39 +1,16 @@
 import { label, toneOf, type Tone } from "@/lib/km";
-import { cn } from "@/lib/utils";
+import { StatusTag, Tag as CognitiveTag } from "@/design-system/design-system---cognitive-km-83294a";
 
-const TONES: Record<Tone, string> = {
-  neutral: "bg-muted text-muted-foreground",
-  positive: "bg-positive-soft text-positive",
-  warning: "bg-warning-soft text-warning",
-  negative: "bg-negative-soft text-negative",
-  info: "bg-info-soft text-info",
+const TONES: Record<Tone, "neutral" | "verified" | "review" | "disputed" | "info"> = {
+  neutral: "neutral", positive: "verified", warning: "review", negative: "disputed", info: "info",
 };
-
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-sm px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wide whitespace-nowrap",
-        TONES[toneOf(status)],
-        className,
-      )}
-    >
-      {label(status)}
-    </span>
-  );
+const STATES = new Set(["verified", "inferred", "proposed", "disputed", "superseded", "unknown"]);
+export function StatusBadge({ status }: { status: string; className?: string }) {
+  if (STATES.has(status)) return <StatusTag status={status as "verified" | "inferred" | "proposed" | "disputed" | "superseded" | "unknown"} />;
+  return <CognitiveTag variant={TONES[toneOf(status)]}>{label(status)}</CognitiveTag>;
 }
-
-export function Tag({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-sm border border-border px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wide text-muted-foreground whitespace-nowrap",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
+export function Tag({ children }: { children: React.ReactNode; className?: string }) {
+  return <CognitiveTag variant="outline">{children}</CognitiveTag>;
 }
 
 export function formatWhen(iso: string): string {

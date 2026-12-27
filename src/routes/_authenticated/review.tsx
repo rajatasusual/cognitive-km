@@ -1,3 +1,4 @@
+import { ContextHeader } from "@/design-system/design-system---cognitive-km-83294a";
 import { LoadError, MissingPage } from "@/components/route-feedback";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -86,15 +87,9 @@ function ReviewPage() {
 
   return (
     <div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-medium">Review</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Proposals wait here until you decide. Nothing generated is treated as knowledge on its own.
-          </p>
-        </div>
-        <AddKnowledge defaultType="hypothesis" triggerLabel="New hypothesis" />
-      </div>
+      <ContextHeader breadcrumbs={["Private knowledge"]} title="Review"
+        description="Proposals wait here until you decide. Nothing generated is treated as knowledge on its own."
+        actions={<AddKnowledge defaultType="hypothesis" triggerLabel="New hypothesis" />} />
 
       <section className="mt-5 grid gap-3 rounded-md border border-border bg-accent/50 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="min-w-0">
@@ -172,7 +167,7 @@ function ReviewPage() {
                     {from?.title ?? "An older item"}
                   </Link>
                   <div>
-                    <Tag className="border-primary text-primary">{label(r.type)}</Tag>
+                    <Tag>{label(r.type)}</Tag>
                   </div>
                   <Link
                     to="/knowledge/$id"

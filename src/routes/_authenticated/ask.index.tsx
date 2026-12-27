@@ -1,3 +1,4 @@
+import { ContextHeader } from "@/design-system/design-system---cognitive-km-83294a";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -54,11 +55,7 @@ function AskPage() {
 
   return (
     <div>
-      <h1 className="text-3xl font-medium">Ask</h1>
-      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-        Ask what has been learned. The answer is built only from your recorded items, points to each
-        one it relies on, and separates what is evidenced from what is merely said or approved.
-      </p>
+      <ContextHeader breadcrumbs={["Private knowledge"]} title="Ask" description="Ask what has been learned. The answer is built only from your recorded items, points to each one it relies on, and separates what is evidenced from what is merely said or approved." />
 
       <form
         className="mt-5 grid gap-4 rounded-md border border-border bg-card p-4 sm:p-5"

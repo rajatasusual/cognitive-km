@@ -1,53 +1,23 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
-import { cva, type VariantProps } from "class-variance-authority";
+import { Button as CognitiveButton } from "@/design-system/design-system---cognitive-km-83294a";
 
-import { cn } from "@/lib/utils";
-
-const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
-        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
-        outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
-      },
-      size: {
-        default: "h-9 px-4 py-2",
-        xs: "h-6 gap-1 rounded-md px-2 text-xs [&_svg]:size-3",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-10 rounded-md px-8",
-        icon: "h-9 w-9",
-        "icon-xs": "h-6 w-6 [&_svg]:size-3",
-        "icon-sm": "h-8 w-8",
-        "icon-lg": "h-10 w-10",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  },
-);
-
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
-  asChild?: boolean;
+// Compatibility for existing callers: behaviour stays intact; the library owns the skin.
+type Variant = "default" | "destructive" | "outline" | "secondary" | "ghost" | "link";
+type Size = "default" | "xs" | "sm" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg";
+const variants = { default: "primary", destructive: "danger", outline: "secondary", secondary: "secondary", ghost: "ghost", link: "ghost" } as const;
+function compact(size?: Size | null) { return size === "sm" || size === "xs" || size === "icon-xs" || size === "icon-sm"; }
+// Only placement passes through to a design-system button, not old visual overrides.
+function placement(value?: string) { return value?.split(/\s+/).filter((c) => /^(?:w-full|flex-1|shrink-0|self-|justify-self-|col-span-|row-span-|(?:sm:|md:|lg:)?(?:m[trblxy]?)-)/.test(c)).join(" "); }
+export function buttonVariants({ variant = "default", size = "default", className }: { variant?: Variant | null; size?: Size | null; className?: string } = {}) {
+  return ["ckm-button", `ckm-button--${variants[variant ?? "default"]}`, `ckm-button--${compact(size) ? "sm" : "md"}`, size?.startsWith("icon") ? `km-icon-button${compact(size) ? "--sm" : ""}` : "", placement(className)].filter(Boolean).join(" ");
 }
-
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> { variant?: Variant | null; size?: Size | null; asChild?: boolean; }
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Comp = asChild ? Slot : "button";
-    return (
-      <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
-    );
+  ({ className, variant = "default", size = "default", asChild = false, type = "button", ...props }, ref) => {
+    if (asChild) return <Slot ref={ref} className={buttonVariants({ variant, size, ...(className ? { className } : {}) })} {...props} />;
+    return <CognitiveButton ref={ref} type={type} variant={variants[variant ?? "default"]} size={compact(size) ? "sm" : "md"} className={[placement(className), size?.startsWith("icon") ? `km-icon-button${compact(size) ? "--sm" : ""}` : ""].filter(Boolean).join(" ")} {...props} />;
   },
 );
 Button.displayName = "Button";
-
-export { Button, buttonVariants };
+export { Button };

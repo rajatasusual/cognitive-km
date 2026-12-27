@@ -1,3 +1,4 @@
+import { ContextHeader } from "@/design-system/design-system---cognitive-km-83294a";
 import { LoadError, MissingPage } from "@/components/route-feedback";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -220,11 +221,7 @@ function CapturePage() {
 
   return (
     <div>
-      <h1 className="text-3xl font-medium">Capture</h1>
-      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-        Bring in files or paste text. Statements are pulled out as unverified items, each tied to
-        the exact passage it came from. The original text is kept unchanged.
-      </p>
+      <ContextHeader breadcrumbs={["Private knowledge"]} title="Capture" description="Bring in files or paste text. Statements are pulled out as unverified items, each tied to the exact passage it came from. The original text is kept unchanged." />
 
       <section className="mt-5 rounded-md border border-border bg-card p-4 sm:p-5">
         <h2 className="text-xl font-medium">Import files</h2>

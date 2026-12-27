@@ -1,3 +1,4 @@
+import { ContextHeader } from "@/design-system/design-system---cognitive-km-83294a";
 import { LoadError, MissingPage } from "@/components/route-feedback";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -17,10 +18,7 @@ function HistoryPage() {
   const { data: events } = useSuspenseQuery(eventsQuery);
   return (
     <div>
-      <h1 className="text-3xl font-medium">History</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Every material change, who or what made it, and the state before and after. Entries cannot be edited.
-      </p>
+      <ContextHeader breadcrumbs={["Private knowledge"]} title="History" description="Every material change, who or what made it, and the state before and after. Entries cannot be edited." />
       {events.length === 0 ? (
         <p className="mt-8 text-sm text-muted-foreground">
           No changes recorded yet. <Link to="/capture" className="text-primary underline underline-offset-4">Capture a source</Link> to begin.

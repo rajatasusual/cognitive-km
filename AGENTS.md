@@ -42,3 +42,5 @@ use the editor.
 - Roles and permissions are data (`roles`, `permissions`, `role_permissions`, `user_roles`), with permission keys shaped `resource.action.scope`; code checks permission keys, never role names. Why: new roles must not need code changes.
 - Organisation record types are defined once in `ENTITIES` in `src/lib/admin-rules.ts`; forms, validation (`checkRecord`) and server saves all read that definition. Rules there are covered by `src/test/admin-rules.test.ts`.
 - What a signed-in person may reach is read from the database function `get_my_access()` through their own session (`loadAccess`); the privileged client is optional there and required everywhere else in administration, where `db()` fails with a clear message when `SUPABASE_SERVICE_ROLE_KEY` is absent. Why: a local copy has no private server key and must still load the signed-in app.
+
+- The attached Cognitive KM library owns presentation tokens and reusable component skins; import its full theme after utility setup and use app-owned adapters only for legacy APIs and layout. Why: library updates must remain safe without changing application behaviour or vendor files.

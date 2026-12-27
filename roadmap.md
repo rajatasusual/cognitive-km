@@ -32,3 +32,8 @@ Knowledge stays private per person for now; krajat4@gmail.com is the first Super
 - [ ] Phase 2 — approval queue, lifecycle, taxonomy and metadata, quality monitoring, engagement closure workflow, governance reports (needs knowledge shared inside an organisation)
 - [ ] Phase 3 — AI provider and capability settings, usage monitoring, integrations, background jobs, error console
 - [ ] Phase 4 — configurable workflows and notifications, advanced analytics, retention automation, privileged content access with recorded justification
+
+## Attached design system
+- [x] Load the Cognitive KM theme and map existing presentation tokens
+- [x] Use the shared shell, buttons, status labels, search, panels and headers
+- [x] Check public entry, sign-in, knowledge search and dialog, core navigation, platform dashboard and directory, and phone menu

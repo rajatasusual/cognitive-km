@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, ContextHeader, Notice } from "@/design-system/design-system---cognitive-km-83294a";
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -63,41 +63,35 @@ function AuthPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-5">
-      <div className="w-full max-w-sm">
-        <Link to="/" className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
+    <main className="km-auth">
+      <div className="km-auth-content">
+        <Link to="/" className="ckm-link">
           Cognitive KM
         </Link>
-        <h1 className="mt-4 text-3xl font-medium">Sign in to your workspace</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Your knowledge is private to you. Signing in for the first time creates your space.
-        </p>
-        <div className="mt-8 grid gap-3">
-          <Button
+        <ContextHeader breadcrumbs={[]} title="Sign in to your workspace" description="Your knowledge is private to you. Signing in for the first time creates your space." />
+        <div className="km-auth-actions">
+          <button
             type="button"
-            variant="outline"
             disabled={busy !== null}
             onClick={() => void signIn("google")}
-            className="h-11 w-full gap-2.5 border-[#747775] bg-[#FFFFFF] px-3 text-sm font-medium text-[#1F1F1F] hover:bg-[#F2F2F2] hover:text-[#1F1F1F]"
+            className="ckm-button km-google-sign-in w-full"
           >
             <GoogleLogo />
             Continue with Google
-          </Button>
+          </button>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={busy !== null}
             onClick={() => void signIn("lovable")}
-            className="h-11 w-full gap-2.5 px-3 text-sm font-medium"
+            className="w-full"
           >
             <LovableMark className="size-[18px]" />
             Continue with Lovable
           </Button>
         </div>
         {error ? (
-          <p role="alert" className="mt-4 text-sm text-negative">
-            {error}
-          </p>
+          <Notice variant="error" title="Sign-in did not complete">{error}</Notice>
         ) : null}
       </div>
     </main>
