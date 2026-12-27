@@ -12,13 +12,31 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as SuspendedRouteImport } from './routes/suspended'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCaptureRouteImport } from './routes/_authenticated/capture'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
+import { Route as AuthenticatedPlatformRouteImport } from './routes/_authenticated/platform'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
+import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
+import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin.audit'
+import { Route as AuthenticatedAdminEngagementsRouteImport } from './routes/_authenticated/admin.engagements'
+import { Route as AuthenticatedAdminOrganisationRouteImport } from './routes/_authenticated/admin.organisation'
+import { Route as AuthenticatedAdminProgrammesRouteImport } from './routes/_authenticated/admin.programmes'
+import { Route as AuthenticatedAdminRepositoriesRouteImport } from './routes/_authenticated/admin.repositories'
+import { Route as AuthenticatedAdminTeamsRouteImport } from './routes/_authenticated/admin.teams'
+import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as AuthenticatedAskIndexRouteImport } from './routes/_authenticated/ask.index'
 import { Route as AuthenticatedAskIdRouteImport } from './routes/_authenticated/ask.$id'
 import { Route as AuthenticatedKnowledgeIndexRouteImport } from './routes/_authenticated/knowledge.index'
 import { Route as AuthenticatedKnowledgeIdRouteImport } from './routes/_authenticated/knowledge.$id'
+import { Route as AuthenticatedPlatformIndexRouteImport } from './routes/_authenticated/platform.index'
+import { Route as AuthenticatedPlatformAuditRouteImport } from './routes/_authenticated/platform.audit'
+import { Route as AuthenticatedPlatformRolesRouteImport } from './routes/_authenticated/platform.roles'
+import { Route as AuthenticatedPlatformUsersRouteImport } from './routes/_authenticated/platform.users'
+import { Route as AuthenticatedPlatformTenantsIndexRouteImport } from './routes/_authenticated/platform.tenants.index'
+import { Route as AuthenticatedPlatformTenantsIdRouteImport } from './routes/_authenticated/platform.tenants.$id'
+import { Route as AuthenticatedPlatformTenantsNewRouteImport } from './routes/_authenticated/platform.tenants.new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,6 +52,16 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SuspendedRoute = SuspendedRouteImport.update({
+  id: '/suspended',
+  path: '/suspended',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCaptureRoute = AuthenticatedCaptureRouteImport.update({
   id: '/capture',
   path: '/capture',
@@ -44,10 +72,59 @@ const AuthenticatedHistoryRoute = AuthenticatedHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPlatformRoute = AuthenticatedPlatformRouteImport.update({
+  id: '/platform',
+  path: '/platform',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedReviewRoute = AuthenticatedReviewRouteImport.update({
   id: '/review',
   path: '/review',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminAuditRoute = AuthenticatedAdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminEngagementsRoute =
+  AuthenticatedAdminEngagementsRouteImport.update({
+    id: '/engagements',
+    path: '/engagements',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminOrganisationRoute =
+  AuthenticatedAdminOrganisationRouteImport.update({
+    id: '/organisation',
+    path: '/organisation',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminProgrammesRoute =
+  AuthenticatedAdminProgrammesRouteImport.update({
+    id: '/programmes',
+    path: '/programmes',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminRepositoriesRoute =
+  AuthenticatedAdminRepositoriesRouteImport.update({
+    id: '/repositories',
+    path: '/repositories',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminTeamsRoute = AuthenticatedAdminTeamsRouteImport.update({
+  id: '/teams',
+  path: '/teams',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
 const AuthenticatedAskIndexRoute = AuthenticatedAskIndexRouteImport.update({
   id: '/ask/',
@@ -71,83 +148,230 @@ const AuthenticatedKnowledgeIdRoute =
     path: '/knowledge/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedPlatformIndexRoute =
+  AuthenticatedPlatformIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformAuditRoute =
+  AuthenticatedPlatformAuditRouteImport.update({
+    id: '/audit',
+    path: '/audit',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformRolesRoute =
+  AuthenticatedPlatformRolesRouteImport.update({
+    id: '/roles',
+    path: '/roles',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformUsersRoute =
+  AuthenticatedPlatformUsersRouteImport.update({
+    id: '/users',
+    path: '/users',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformTenantsIndexRoute =
+  AuthenticatedPlatformTenantsIndexRouteImport.update({
+    id: '/tenants/',
+    path: '/tenants/',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformTenantsIdRoute =
+  AuthenticatedPlatformTenantsIdRouteImport.update({
+    id: '/tenants/$id',
+    path: '/tenants/$id',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformTenantsNewRoute =
+  AuthenticatedPlatformTenantsNewRouteImport.update({
+    id: '/tenants/new',
+    path: '/tenants/new',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/suspended': typeof SuspendedRoute
+  '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/capture': typeof AuthenticatedCaptureRoute
   '/history': typeof AuthenticatedHistoryRoute
+  '/platform': typeof AuthenticatedPlatformRouteWithChildren
   '/review': typeof AuthenticatedReviewRoute
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/admin/engagements': typeof AuthenticatedAdminEngagementsRoute
+  '/admin/organisation': typeof AuthenticatedAdminOrganisationRoute
+  '/admin/programmes': typeof AuthenticatedAdminProgrammesRoute
+  '/admin/repositories': typeof AuthenticatedAdminRepositoriesRoute
+  '/admin/teams': typeof AuthenticatedAdminTeamsRoute
+  '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/ask/$id': typeof AuthenticatedAskIdRoute
   '/knowledge/$id': typeof AuthenticatedKnowledgeIdRoute
+  '/platform/audit': typeof AuthenticatedPlatformAuditRoute
+  '/platform/roles': typeof AuthenticatedPlatformRolesRoute
+  '/platform/users': typeof AuthenticatedPlatformUsersRoute
+  '/admin/': typeof AuthenticatedAdminIndexRoute
   '/ask/': typeof AuthenticatedAskIndexRoute
   '/knowledge/': typeof AuthenticatedKnowledgeIndexRoute
+  '/platform/': typeof AuthenticatedPlatformIndexRoute
+  '/platform/tenants/$id': typeof AuthenticatedPlatformTenantsIdRoute
+  '/platform/tenants/new': typeof AuthenticatedPlatformTenantsNewRoute
+  '/platform/tenants/': typeof AuthenticatedPlatformTenantsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/suspended': typeof SuspendedRoute
   '/capture': typeof AuthenticatedCaptureRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/review': typeof AuthenticatedReviewRoute
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/admin/engagements': typeof AuthenticatedAdminEngagementsRoute
+  '/admin/organisation': typeof AuthenticatedAdminOrganisationRoute
+  '/admin/programmes': typeof AuthenticatedAdminProgrammesRoute
+  '/admin/repositories': typeof AuthenticatedAdminRepositoriesRoute
+  '/admin/teams': typeof AuthenticatedAdminTeamsRoute
+  '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/ask/$id': typeof AuthenticatedAskIdRoute
   '/knowledge/$id': typeof AuthenticatedKnowledgeIdRoute
+  '/platform/audit': typeof AuthenticatedPlatformAuditRoute
+  '/platform/roles': typeof AuthenticatedPlatformRolesRoute
+  '/platform/users': typeof AuthenticatedPlatformUsersRoute
+  '/admin': typeof AuthenticatedAdminIndexRoute
   '/ask': typeof AuthenticatedAskIndexRoute
   '/knowledge': typeof AuthenticatedKnowledgeIndexRoute
+  '/platform': typeof AuthenticatedPlatformIndexRoute
+  '/platform/tenants/$id': typeof AuthenticatedPlatformTenantsIdRoute
+  '/platform/tenants/new': typeof AuthenticatedPlatformTenantsNewRoute
+  '/platform/tenants': typeof AuthenticatedPlatformTenantsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/suspended': typeof SuspendedRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/capture': typeof AuthenticatedCaptureRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
+  '/_authenticated/platform': typeof AuthenticatedPlatformRouteWithChildren
   '/_authenticated/review': typeof AuthenticatedReviewRoute
+  '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/_authenticated/admin/engagements': typeof AuthenticatedAdminEngagementsRoute
+  '/_authenticated/admin/organisation': typeof AuthenticatedAdminOrganisationRoute
+  '/_authenticated/admin/programmes': typeof AuthenticatedAdminProgrammesRoute
+  '/_authenticated/admin/repositories': typeof AuthenticatedAdminRepositoriesRoute
+  '/_authenticated/admin/teams': typeof AuthenticatedAdminTeamsRoute
+  '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/_authenticated/ask/$id': typeof AuthenticatedAskIdRoute
   '/_authenticated/knowledge/$id': typeof AuthenticatedKnowledgeIdRoute
+  '/_authenticated/platform/audit': typeof AuthenticatedPlatformAuditRoute
+  '/_authenticated/platform/roles': typeof AuthenticatedPlatformRolesRoute
+  '/_authenticated/platform/users': typeof AuthenticatedPlatformUsersRoute
+  '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/ask/': typeof AuthenticatedAskIndexRoute
   '/_authenticated/knowledge/': typeof AuthenticatedKnowledgeIndexRoute
+  '/_authenticated/platform/': typeof AuthenticatedPlatformIndexRoute
+  '/_authenticated/platform/tenants/$id': typeof AuthenticatedPlatformTenantsIdRoute
+  '/_authenticated/platform/tenants/new': typeof AuthenticatedPlatformTenantsNewRoute
+  '/_authenticated/platform/tenants/': typeof AuthenticatedPlatformTenantsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/auth'
+    | '/suspended'
+    | '/admin'
     | '/capture'
     | '/history'
+    | '/platform'
     | '/review'
+    | '/admin/audit'
+    | '/admin/engagements'
+    | '/admin/organisation'
+    | '/admin/programmes'
+    | '/admin/repositories'
+    | '/admin/teams'
+    | '/admin/users'
     | '/ask/$id'
     | '/knowledge/$id'
+    | '/platform/audit'
+    | '/platform/roles'
+    | '/platform/users'
+    | '/admin/'
     | '/ask/'
     | '/knowledge/'
+    | '/platform/'
+    | '/platform/tenants/$id'
+    | '/platform/tenants/new'
+    | '/platform/tenants/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
+    | '/suspended'
     | '/capture'
     | '/history'
     | '/review'
+    | '/admin/audit'
+    | '/admin/engagements'
+    | '/admin/organisation'
+    | '/admin/programmes'
+    | '/admin/repositories'
+    | '/admin/teams'
+    | '/admin/users'
     | '/ask/$id'
     | '/knowledge/$id'
+    | '/platform/audit'
+    | '/platform/roles'
+    | '/platform/users'
+    | '/admin'
     | '/ask'
     | '/knowledge'
+    | '/platform'
+    | '/platform/tenants/$id'
+    | '/platform/tenants/new'
+    | '/platform/tenants'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/suspended'
+    | '/_authenticated/admin'
     | '/_authenticated/capture'
     | '/_authenticated/history'
+    | '/_authenticated/platform'
     | '/_authenticated/review'
+    | '/_authenticated/admin/audit'
+    | '/_authenticated/admin/engagements'
+    | '/_authenticated/admin/organisation'
+    | '/_authenticated/admin/programmes'
+    | '/_authenticated/admin/repositories'
+    | '/_authenticated/admin/teams'
+    | '/_authenticated/admin/users'
     | '/_authenticated/ask/$id'
     | '/_authenticated/knowledge/$id'
+    | '/_authenticated/platform/audit'
+    | '/_authenticated/platform/roles'
+    | '/_authenticated/platform/users'
+    | '/_authenticated/admin/'
     | '/_authenticated/ask/'
     | '/_authenticated/knowledge/'
+    | '/_authenticated/platform/'
+    | '/_authenticated/platform/tenants/$id'
+    | '/_authenticated/platform/tenants/new'
+    | '/_authenticated/platform/tenants/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  SuspendedRoute: typeof SuspendedRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -173,6 +397,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/suspended': {
+      id: '/suspended'
+      path: '/suspended'
+      fullPath: '/suspended'
+      preLoaderRoute: typeof SuspendedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/capture': {
       id: '/_authenticated/capture'
       path: '/capture'
@@ -187,12 +425,75 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHistoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/platform': {
+      id: '/_authenticated/platform'
+      path: '/platform'
+      fullPath: '/platform'
+      preLoaderRoute: typeof AuthenticatedPlatformRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/review': {
       id: '/_authenticated/review'
       path: '/review'
       fullPath: '/review'
       preLoaderRoute: typeof AuthenticatedReviewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/': {
+      id: '/_authenticated/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/audit': {
+      id: '/_authenticated/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/engagements': {
+      id: '/_authenticated/admin/engagements'
+      path: '/engagements'
+      fullPath: '/admin/engagements'
+      preLoaderRoute: typeof AuthenticatedAdminEngagementsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/organisation': {
+      id: '/_authenticated/admin/organisation'
+      path: '/organisation'
+      fullPath: '/admin/organisation'
+      preLoaderRoute: typeof AuthenticatedAdminOrganisationRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/programmes': {
+      id: '/_authenticated/admin/programmes'
+      path: '/programmes'
+      fullPath: '/admin/programmes'
+      preLoaderRoute: typeof AuthenticatedAdminProgrammesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/repositories': {
+      id: '/_authenticated/admin/repositories'
+      path: '/repositories'
+      fullPath: '/admin/repositories'
+      preLoaderRoute: typeof AuthenticatedAdminRepositoriesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/teams': {
+      id: '/_authenticated/admin/teams'
+      path: '/teams'
+      fullPath: '/admin/teams'
+      preLoaderRoute: typeof AuthenticatedAdminTeamsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/users': {
+      id: '/_authenticated/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/ask/': {
       id: '/_authenticated/ask/'
@@ -222,12 +523,114 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKnowledgeIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/platform/': {
+      id: '/_authenticated/platform/'
+      path: '/'
+      fullPath: '/platform/'
+      preLoaderRoute: typeof AuthenticatedPlatformIndexRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/audit': {
+      id: '/_authenticated/platform/audit'
+      path: '/audit'
+      fullPath: '/platform/audit'
+      preLoaderRoute: typeof AuthenticatedPlatformAuditRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/roles': {
+      id: '/_authenticated/platform/roles'
+      path: '/roles'
+      fullPath: '/platform/roles'
+      preLoaderRoute: typeof AuthenticatedPlatformRolesRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/users': {
+      id: '/_authenticated/platform/users'
+      path: '/users'
+      fullPath: '/platform/users'
+      preLoaderRoute: typeof AuthenticatedPlatformUsersRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/tenants/': {
+      id: '/_authenticated/platform/tenants/'
+      path: '/tenants'
+      fullPath: '/platform/tenants/'
+      preLoaderRoute: typeof AuthenticatedPlatformTenantsIndexRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/tenants/$id': {
+      id: '/_authenticated/platform/tenants/$id'
+      path: '/tenants/$id'
+      fullPath: '/platform/tenants/$id'
+      preLoaderRoute: typeof AuthenticatedPlatformTenantsIdRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/tenants/new': {
+      id: '/_authenticated/platform/tenants/new'
+      path: '/tenants/new'
+      fullPath: '/platform/tenants/new'
+      preLoaderRoute: typeof AuthenticatedPlatformTenantsNewRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
   }
 }
 
+interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
+  AuthenticatedAdminEngagementsRoute: typeof AuthenticatedAdminEngagementsRoute
+  AuthenticatedAdminOrganisationRoute: typeof AuthenticatedAdminOrganisationRoute
+  AuthenticatedAdminProgrammesRoute: typeof AuthenticatedAdminProgrammesRoute
+  AuthenticatedAdminRepositoriesRoute: typeof AuthenticatedAdminRepositoriesRoute
+  AuthenticatedAdminTeamsRoute: typeof AuthenticatedAdminTeamsRoute
+  AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
+  AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+}
+
+const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
+  AuthenticatedAdminEngagementsRoute: AuthenticatedAdminEngagementsRoute,
+  AuthenticatedAdminOrganisationRoute: AuthenticatedAdminOrganisationRoute,
+  AuthenticatedAdminProgrammesRoute: AuthenticatedAdminProgrammesRoute,
+  AuthenticatedAdminRepositoriesRoute: AuthenticatedAdminRepositoriesRoute,
+  AuthenticatedAdminTeamsRoute: AuthenticatedAdminTeamsRoute,
+  AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
+  AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+}
+
+const AuthenticatedAdminRouteWithChildren =
+  AuthenticatedAdminRoute._addFileChildren(AuthenticatedAdminRouteChildren)
+
+interface AuthenticatedPlatformRouteChildren {
+  AuthenticatedPlatformAuditRoute: typeof AuthenticatedPlatformAuditRoute
+  AuthenticatedPlatformRolesRoute: typeof AuthenticatedPlatformRolesRoute
+  AuthenticatedPlatformUsersRoute: typeof AuthenticatedPlatformUsersRoute
+  AuthenticatedPlatformIndexRoute: typeof AuthenticatedPlatformIndexRoute
+  AuthenticatedPlatformTenantsIdRoute: typeof AuthenticatedPlatformTenantsIdRoute
+  AuthenticatedPlatformTenantsNewRoute: typeof AuthenticatedPlatformTenantsNewRoute
+  AuthenticatedPlatformTenantsIndexRoute: typeof AuthenticatedPlatformTenantsIndexRoute
+}
+
+const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
+  AuthenticatedPlatformAuditRoute: AuthenticatedPlatformAuditRoute,
+  AuthenticatedPlatformRolesRoute: AuthenticatedPlatformRolesRoute,
+  AuthenticatedPlatformUsersRoute: AuthenticatedPlatformUsersRoute,
+  AuthenticatedPlatformIndexRoute: AuthenticatedPlatformIndexRoute,
+  AuthenticatedPlatformTenantsIdRoute: AuthenticatedPlatformTenantsIdRoute,
+  AuthenticatedPlatformTenantsNewRoute: AuthenticatedPlatformTenantsNewRoute,
+  AuthenticatedPlatformTenantsIndexRoute:
+    AuthenticatedPlatformTenantsIndexRoute,
+}
+
+const AuthenticatedPlatformRouteWithChildren =
+  AuthenticatedPlatformRoute._addFileChildren(
+    AuthenticatedPlatformRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedCaptureRoute: typeof AuthenticatedCaptureRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
+  AuthenticatedPlatformRoute: typeof AuthenticatedPlatformRouteWithChildren
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
   AuthenticatedAskIdRoute: typeof AuthenticatedAskIdRoute
   AuthenticatedKnowledgeIdRoute: typeof AuthenticatedKnowledgeIdRoute
@@ -236,8 +639,10 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedCaptureRoute: AuthenticatedCaptureRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
+  AuthenticatedPlatformRoute: AuthenticatedPlatformRouteWithChildren,
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,
   AuthenticatedAskIdRoute: AuthenticatedAskIdRoute,
   AuthenticatedKnowledgeIdRoute: AuthenticatedKnowledgeIdRoute,
@@ -252,6 +657,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  SuspendedRoute: SuspendedRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

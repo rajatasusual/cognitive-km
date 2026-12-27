@@ -4,7 +4,12 @@ import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () => {
   // One client per request: a module-level QueryClient leaks cached data between SSR requests.
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      // A refusal is final: retrying it would only repeat the refused attempt in the audit trail.
+      queries: { retry: (failures, error) => failures < 3 && !(error instanceof Error && error.message.includes("Not permitted")) },
+    },
+  });
 
   const router = createRouter({
     routeTree,

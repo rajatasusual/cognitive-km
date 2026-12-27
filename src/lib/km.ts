@@ -195,7 +195,21 @@ export function toneOf(status: string): Tone {
     case "supported":
     case "accepted_within_scope":
     case "approved":
+    case "active":
+    case "success":
+    case "accepted":
       return "positive";
+    case "suspended":
+    case "on_hold":
+    case "pending":
+      return "warning";
+    case "denied":
+    case "failed":
+    case "deactivated":
+      return "negative";
+    case "draft":
+    case "planned":
+      return "info";
     case "contested":
     case "unresolved":
     case "candidate":
