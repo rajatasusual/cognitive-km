@@ -368,3 +368,62 @@ export function adminHead(title: string, description: string) {
     ],
   };
 }
+
+/** The parts of a sign-in account record that show whether its email address was confirmed. */
+export interface AccountEmailRecord {
+  email?: string | null | undefined;
+  email_confirmed_at?: string | null | undefined;
+  identities?: { identity_data?: Record<string, unknown> | null | undefined }[] | null | undefined;
+}
+
+/**
+ * The address an invitation may be matched against, or "" when there is none.
+ * An invitation grants a role, so the address must be confirmed on the account and by the
+ * sign-in method that supplied it; an address someone merely typed or claimed never counts.
+ */
+export function confirmedEmail(account: AccountEmailRecord | null | undefined): string {
+  if (!account?.email || !account.email_confirmed_at) return "";
+  const email = normaliseEmail(account.email);
+  if (!email) return "";
+  const confirmedBySignIn = (account.identities ?? []).some((identity) => {
+    const data = identity.identity_data;
+    return (
+      !!data &&
+      data["email_verified"] === true &&
+      typeof data["email"] === "string" &&
+      normaliseEmail(data["email"]) === email
+    );
+  });
+  return confirmedBySignIn ? email : "";
+}
+
+/** What the person who sent an invitation may do today, in the invitation's organisation. */
+export interface InviterStanding {
+  /** Holds "assign organisation roles" in that organisation. */
+  assignsRoles: boolean;
+  /** Holds "manage people" in that organisation. */
+  managesPeople: boolean;
+  /** Holds the platform right to assign an organisation's Admins. */
+  assignsAdmins: boolean;
+}
+
+/**
+ * Whether a waiting invitation may still take effect. An invitation is a role given in advance,
+ * so it only stands while the person who sent it could still give that role today.
+ * An invitation with no sender is honoured only for a platform role: those are created by setup alone.
+ */
+export function invitationStands(
+  invitation: {
+    invitedBy: string | null;
+    tenantId: string | null;
+    role: { key: string; scope: string; status: string } | null | undefined;
+  },
+  inviter: InviterStanding | null,
+): boolean {
+  const role = invitation.role;
+  if (!role || role.status !== "active") return false;
+  if (!invitation.tenantId) return role.scope === "platform" && !invitation.invitedBy;
+  if (!canAssignInTenant(role) || !invitation.invitedBy || !inviter) return false;
+  if (inviter.assignsRoles && inviter.managesPeople) return true;
+  return inviter.assignsAdmins && role.key === "admin";
+}

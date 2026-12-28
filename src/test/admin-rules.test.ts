@@ -5,6 +5,8 @@ import {
   canAssignInTenant,
   canChangeTenantStatus,
   checkRecord,
+  confirmedEmail,
+  invitationStands,
   isEmail,
   isSlug,
   permissionFitsRole,
@@ -101,5 +103,74 @@ describe("organisation records", () => {
   it("keeps delivery teams separate from the record's own columns", () => {
     const res = checkRecord(ENTITIES.engagements, { ...engagement, team_ids: [ID, ID] });
     expect(res.ok && res.multi["team_ids"]).toEqual([ID]);
+  });
+});
+
+describe("invitations are matched only against a confirmed email", () => {
+  const confirmed = {
+    email: "Asha@Example.com",
+    email_confirmed_at: "2026-12-28T10:00:00Z",
+    identities: [{ identity_data: { email: "asha@example.com", email_verified: true } }],
+  };
+
+  it("accepts an address confirmed on the account and by the sign-in method", () => {
+    expect(confirmedEmail(confirmed)).toBe("asha@example.com");
+  });
+
+  it("refuses an address the account has not confirmed", () => {
+    expect(confirmedEmail({ ...confirmed, email_confirmed_at: null })).toBe("");
+  });
+
+  it("refuses an address the sign-in method reports as unconfirmed or does not report on", () => {
+    expect(confirmedEmail({ ...confirmed, identities: [{ identity_data: { email: "asha@example.com", email_verified: false } }] })).toBe("");
+    expect(confirmedEmail({ ...confirmed, identities: [{ identity_data: { email: "asha@example.com" } }] })).toBe("");
+    expect(confirmedEmail({ ...confirmed, identities: [] })).toBe("");
+  });
+
+  it("refuses when the confirmed sign-in method belongs to a different address", () => {
+    expect(confirmedEmail({ ...confirmed, identities: [{ identity_data: { email: "someone@else.com", email_verified: true } }] })).toBe("");
+  });
+
+  it("refuses a missing account", () => {
+    expect(confirmedEmail(null)).toBe("");
+  });
+});
+
+describe("an invitation only stands while its sender may still give the role", () => {
+  const member = { key: "contributor", scope: "tenant", status: "active" };
+  const admin = { key: "admin", scope: "tenant", status: "active" };
+  const none = { assignsRoles: false, managesPeople: false, assignsAdmins: false };
+  const orgAdmin = { assignsRoles: true, managesPeople: true, assignsAdmins: false };
+  const superUser = { assignsRoles: false, managesPeople: false, assignsAdmins: true };
+  const inv = { invitedBy: ID, tenantId: ID, role: member };
+
+  it("stands while the sender can still assign roles and manage people in that organisation", () => {
+    expect(invitationStands(inv, orgAdmin)).toBe(true);
+  });
+
+  it("lapses once the sender has lost that right", () => {
+    expect(invitationStands(inv, none)).toBe(false);
+    expect(invitationStands(inv, { ...orgAdmin, assignsRoles: false })).toBe(false);
+    expect(invitationStands(inv, { ...orgAdmin, managesPeople: false })).toBe(false);
+    expect(invitationStands(inv, null)).toBe(false);
+  });
+
+  it("lets a platform sender stand behind Admin invitations only", () => {
+    expect(invitationStands({ ...inv, role: admin }, superUser)).toBe(true);
+    expect(invitationStands(inv, superUser)).toBe(false);
+  });
+
+  it("lapses when the sender is unknown or the role is switched off, missing or a platform role", () => {
+    expect(invitationStands({ ...inv, invitedBy: null }, orgAdmin)).toBe(false);
+    expect(invitationStands({ ...inv, role: { ...member, status: "inactive" } }, orgAdmin)).toBe(false);
+    expect(invitationStands({ ...inv, role: null }, orgAdmin)).toBe(false);
+    expect(invitationStands({ ...inv, role: { key: "super_user", scope: "platform", status: "active" } }, orgAdmin)).toBe(false);
+  });
+
+  it("honours a platform invitation only when setup created it, never one sent by a person", () => {
+    const platform = { key: "super_user", scope: "platform", status: "active" };
+    expect(invitationStands({ invitedBy: null, tenantId: null, role: platform }, null)).toBe(true);
+    expect(invitationStands({ invitedBy: ID, tenantId: null, role: platform }, superUser)).toBe(false);
+    expect(invitationStands({ invitedBy: null, tenantId: null, role: member }, null)).toBe(false);
   });
 });

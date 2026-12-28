@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
-import { canAssignInTenant, normaliseEmail } from "./admin-rules";
+import { type AccountEmailRecord, type InviterStanding, canAssignInTenant, confirmedEmail, invitationStands, normaliseEmail } from "./admin-rules";
 
 /** The private server key exists only in the Lovable Cloud runtime; a copy run on a local machine has none. */
 export function hasPrivilegedClient(): boolean {
@@ -219,20 +219,44 @@ async function syncMembership(ctx: Ctx): Promise<void> {
   else if (email && profile.email !== email) must(await d.from("profiles").update({ email }).eq("id", ctx.userId));
   const accountStatus = profile?.status ?? "active";
 
-  if (email && accountStatus === "active") {
+  // An invitation grants a role, so it is matched only against an address the account has confirmed,
+  // read from the account record itself rather than from what the session says.
+  const invitedAs = accountStatus === "active" ? await confirmedAccountEmail(ctx.userId) : "";
+  if (invitedAs) {
+    const email = invitedAs;
     const invites = must(
-      await d.from("invitations").select("id,tenant_id,role_id,designation,department,full_name,roles(name),tenants(id,name,status)").eq("email", email).eq("status", "pending"),
+      await d.from("invitations").select("id,tenant_id,role_id,invited_by,designation,department,full_name,roles(name,key,scope,status),tenants(id,name,status)").eq("email", email).eq("status", "pending"),
     ) as {
       id: string;
       tenant_id: string | null;
       role_id: string;
+      invited_by: string | null;
       designation: string;
       department: string;
       full_name: string;
-      roles: { name: string } | null;
+      roles: { name: string; key: string; scope: string; status: string } | null;
       tenants: TenantRef | null;
     }[];
     for (const inv of invites) {
+      // An invitation is a role given in advance: it takes effect only while its sender could still give that role.
+      const standing = inv.invited_by && inv.tenant_id ? await inviterStanding(inv.invited_by, inv.tenant_id) : null;
+      if (!invitationStands({ invitedBy: inv.invited_by, tenantId: inv.tenant_id, role: inv.roles }, standing)) {
+        must(await d.from("invitations").update({ status: "revoked" }).eq("id", inv.id).eq("status", "pending"));
+        await audit(
+          { id: ctx.userId, email, role: "No role", ip: requestIp() },
+          {
+            event_type: "invitation.refused",
+            action: "Invitation withdrawn: the person who sent it may no longer give this role",
+            tenant: inv.tenant_id ? { id: inv.tenant_id, name: "", status: "" } : null,
+            target_type: "user",
+            target_id: ctx.userId,
+            target_label: email,
+            next: { role: inv.roles?.name ?? "" },
+            outcome: "denied",
+          },
+        );
+        continue;
+      }
       const existing = d.from("user_roles").select("id").eq("user_id", ctx.userId);
       const found = must(await (inv.tenant_id ? existing.eq("tenant_id", inv.tenant_id) : existing.is("tenant_id", null))) as unknown[];
       if (found.length === 0) {
@@ -262,6 +286,24 @@ async function syncMembership(ctx: Ctx): Promise<void> {
       );
     }
   }
+}
+
+async function inviterStanding(inviterId: string, tenantId: string): Promise<InviterStanding> {
+  const d = db();
+  const has = async (perm: string, tenant: string | null): Promise<boolean> =>
+    must(await d.rpc("user_has_permission", tenant ? { _user: inviterId, _perm: perm, _tenant: tenant } : { _user: inviterId, _perm: perm })) === true;
+  const [assignsRoles, managesPeople, assignsAdmins] = await Promise.all([
+    has("role.assign.tenant", tenantId),
+    has("user.manage.tenant", tenantId),
+    has("tenant.update.platform", null),
+  ]);
+  return { assignsRoles, managesPeople, assignsAdmins };
+}
+
+async function confirmedAccountEmail(userId: string): Promise<string> {
+  const { data, error } = await db().auth.admin.getUserById(userId);
+  if (error) throw new Error(error.message);
+  return confirmedEmail(data.user as AccountEmailRecord | null);
 }
 
 export interface DirectoryUser {
