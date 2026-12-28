@@ -259,14 +259,8 @@ export async function setInstitutionalStatus(
     .from("knowledge_objects")
     .update({ institutional_status: next, updated_at: new Date().toISOString() })
     .eq("id", object.id);
+  // The database records the approval in the history when the change is made.
   if (error) throw error;
-  await logEvent({
-    event_type: next === "approved" ? "approval_granted" : next === "declined" ? "approval_declined" : "approval_reset",
-    object_id: object.id,
-    object_title: object.title,
-    previous_state: object.institutional_status,
-    resulting_state: next,
-  });
 }
 
 export async function deleteObject(object: Pick<KnowledgeObject, "id" | "title">): Promise<void> {
@@ -293,18 +287,11 @@ export async function createRelationship(
 export async function updateRelationship(
   rel: Pick<Relationship, "id" | "status" | "source_object_id" | "type">,
   patch: { status?: string; contradiction_type?: string | null },
-  sourceTitle: string,
+  _sourceTitle: string,
 ): Promise<void> {
   const { error } = await supabase.from("relationships").update(patch).eq("id", rel.id);
+  // The database records the decision in the history when the change is made.
   if (error) throw error;
-  await logEvent({
-    event_type: patch.status ? "connection_assessed" : "contradiction_classified",
-    object_id: rel.source_object_id,
-    object_title: sourceTitle,
-    previous_state: patch.status ? rel.status : null,
-    resulting_state: patch.status ?? patch.contradiction_type ?? null,
-    note: rel.type,
-  });
 }
 
 export async function createSource(

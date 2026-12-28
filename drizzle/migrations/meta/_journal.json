@@ -71,6 +71,13 @@
       "when": 1798459867860,
       "tag": "0009_phase_1_5_gap_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798467579062,
+      "tag": "0010_trustworthy_history",
+      "breakpoints": true
     }
   ]
 }

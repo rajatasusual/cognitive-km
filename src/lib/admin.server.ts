@@ -379,7 +379,10 @@ export async function addMember(
     throw new Problem("That role cannot be assigned inside an organisation.");
   }
   const { rows } = await directory({ tenantId: null, q: email, status: "", roleId: null, limit: 20, offset: 0 });
-  const user = rows.find((u) => u.email.toLowerCase() === email);
+  const match = rows.find((u) => u.email.toLowerCase() === email);
+  // A role is given straight away only to an account whose address is confirmed; anyone else is
+  // invited, and the invitation is taken up only once that address has been confirmed.
+  const user = match && (await confirmedAccountEmail(match.user_id)) === email ? match : undefined;
   if (user) {
     const existing = must(await d.from("user_roles").select("id").eq("user_id", user.user_id).eq("tenant_id", tenant.id)) as unknown[];
     if (existing.length > 0) throw new Problem("That person already belongs to this organisation.");
