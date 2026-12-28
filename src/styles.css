@@ -110,6 +110,11 @@
 }
 
 /* App-owned composition only. Library components keep their own appearance. */
+/* The library puts page content in a second row below 1050px even when no side panel fills the first,
+   which pushes every page down. Without a side panel, content belongs in the first row. */
+@media (max-width: 1050px) {
+  .ckm-shell__body:not(.ckm-shell__body--with-context) > .ckm-shell__main { grid-row: 1; align-self: start; }
+}
 .km-flow { display: grid; gap: var(--ckm-space-5); }
 .km-section { margin-top: var(--ckm-space-8); }
 .km-header-placement { margin-bottom: var(--ckm-space-5); }

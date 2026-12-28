@@ -37,12 +37,7 @@ function cleanJsonOutput(text: string): string {
   return match?.[1]?.trim() ?? trimmed;
 }
 
-async function postJson<T>(
-  url: string,
-  body: unknown,
-  authorization: string,
-  provider: string,
-): Promise<T> {
+async function postJson<T>(url: string, body: unknown, authorization: string, provider: string): Promise<T> {
   const response = await fetch(url, {
     method: "POST",
     headers: {
@@ -83,14 +78,8 @@ function getOpenRouterOutput(data: OpenRouterResponse): string | undefined {
 }
 
 /** Calls the configured OpenRouter endpoint. */
-async function runOpenRouterCall(
-  args: StructuredRequest,
-  baseUrl: string,
-  apiKey: string,
-): Promise<unknown> {
-  const input = [args.instructions, "", JSON_ONLY_INSTRUCTION, "", args.input].join(
-    "\n",
-  );
+async function runOpenRouterCall(args: StructuredRequest, baseUrl: string, apiKey: string): Promise<unknown> {
+  const input = [args.instructions, "", JSON_ONLY_INSTRUCTION, "", args.input].join("\n");
 
   const data = await postJson<OpenRouterResponse>(
     `${baseUrl.replace(/\/+$/, "")}/responses`,
@@ -116,11 +105,7 @@ async function runOpenRouterCall(
 type LocalAfmResponse = { content?: string };
 
 /** Calls the configured local Swift AFM server. */
-async function runLocalAfm(
-  args: StructuredRequest,
-  serverUrl: string,
-  apiKey: string,
-): Promise<unknown> {
+async function runLocalAfm(args: StructuredRequest, serverUrl: string, apiKey: string): Promise<unknown> {
   const prompt = [
     args.instructions,
     "",
@@ -142,10 +127,7 @@ async function runLocalAfm(
     "Local AFM server",
   );
 
-  return parseJsonOutput(
-    typeof data.content === "string" ? cleanJsonOutput(data.content) : undefined,
-    "Local AFM",
-  );
+  return parseJsonOutput(typeof data.content === "string" ? cleanJsonOutput(data.content) : undefined, "Local AFM");
 }
 
 /** Runs one structured request and returns its parsed JSON. */

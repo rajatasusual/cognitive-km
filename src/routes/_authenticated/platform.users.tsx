@@ -120,7 +120,7 @@ function GlobalUsers() {
                 {canManage ? (
                   <div className="flex flex-wrap gap-2">
                     {MEMBER_STATUSES.filter((s) => s !== user.account_status).map((s) => (
-                      <Button key={s} variant="outline" onClick={() => setTarget(s)}>
+                      <Button key={s} variant={s === "active" ? "outline" : "destructive"} onClick={() => setTarget(s)}>
                         {VERB[s]} account
                       </Button>
                     ))}

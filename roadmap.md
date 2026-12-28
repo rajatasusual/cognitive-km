@@ -50,3 +50,26 @@ Knowledge stays private per person for now; krajat4@gmail.com is the first Super
 - [x] Extracted and generated hypotheses must arrive with a mechanism and a falsifier; otherwise recorded as a claim
 - [ ] Match more corpus sources to the register (21 of 29 have no family or reference code) and resolve citations written in words
 - [ ] Not yet checked: a failed model call during an investigation, phone layout of the new screens
+
+## UI flow and design-system alignment (28 Dec 2026)
+- [x] Navigation follows Capture → Review → Knowledge → Ask → History, with a Review waiting count
+- [x] Capture explains the next step and links extraction results to Review
+- [x] Review separates investigated decisions, proposed hypotheses and candidate connections; discovery is secondary
+- [x] Knowledge uses shared entity cards; item pages use shared evidence, provenance, relationship and timeline views
+- [x] Ask distinguishes generated answers and proposals for Review
+- [x] Checked the updated flows at desktop and 390px phone widths; all 108 tests pass
+
+## Result states and foldable sections (28 Dec 2026)
+- [x] Capture shows progress, then the result of an extraction with the next step (Review, new items, or retry)
+- [x] Answers open with their next step; the eight parts and the suggestions fold
+- [x] Review, Knowledge, Ask, History and item pages fold long sections and show the first few entries
+- [x] Knowledge filters by kind of item; item pages have Investigate, Scope and Change status beside the title
+- [x] History uses the shared timeline with who made each change; menu order confirmed as Capture first
+- [ ] Not exercised live: a real extraction and a new answer (both use AI credits)
+
+## Folding, source links and warning buttons (28 Dec 2026)
+- [x] Pages no longer start low or slide down when a section folds on windows under 1050px
+- [x] Capture shows Import and Paste side by side with "or", both open; Sources folded
+- [x] Source titles and counts on Capture open Knowledge filtered to that source; Knowledge has a Source filter
+- [x] Archive, Dismiss, Decline, Delete, Suspend and Deactivate use the warning button style
+- [ ] The narrow-window row placement should also be corrected in the design system project itself

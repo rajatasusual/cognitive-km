@@ -1,10 +1,13 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { toast } from "sonner";
 
+import { CollapsiblePanel } from "@/components/collapsible-panel";
 import { LoadError, MissingPage } from "@/components/route-feedback";
+import { Notice, Panel, RelationshipChip } from "@/design-system/design-system---cognitive-km-83294a";
 import { formatWhen, StatusBadge, Tag } from "@/components/status-badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { formatDay, label, TYPE_LABELS, type ObjectType } from "@/lib/km";
 import { ANSWER_PARTS, APPLICABILITY_LABELS, readStoredAnswer, type AnswerItem, type AnswerStatement } from "@/lib/km-answer";
 import { inquiryQuery, sendProposalsToReview } from "@/lib/km-data";
@@ -20,44 +23,45 @@ export const Route = createFileRoute("/_authenticated/ask/$id")({
 function Statement({ statement, items }: { statement: AnswerStatement; items: Map<string, AnswerItem> }) {
   if (statement.unsupported) {
     return (
-      <li className="rounded-md border border-dashed border-border px-4 py-3 text-sm">
-        <Tag>Not found in your knowledge</Tag>
-        <p className="mt-1.5 text-muted-foreground">{statement.text}</p>
+      <li>
+        <Panel variant="muted">
+          <Tag>Not found in your knowledge</Tag>
+          <p className="mt-1.5 text-sm text-muted-foreground">{statement.text}</p>
+        </Panel>
       </li>
     );
   }
   return (
-    <li className="rounded-md border border-border bg-card px-4 py-3 text-sm">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {statement.label ? <Tag>{statement.label}</Tag> : null}
-        {APPLICABILITY_LABELS[statement.applicability] ? (
-          <StatusBadge status="pending" label={APPLICABILITY_LABELS[statement.applicability]} />
-        ) : null}
-      </div>
-      <p className="mt-1.5 leading-relaxed">{statement.text}</p>
-      <ul className="mt-2 grid gap-1">
-        {statement.item_ids.map((id) => {
-          const item = items.get(id);
-          return (
-            <li key={id} className="min-w-0 text-xs text-muted-foreground">
-              <Link
-                to="/knowledge/$id"
-                params={{ id }}
-                className="text-foreground underline decoration-border underline-offset-4"
-              >
-                {item?.title ?? "A recorded item"}
-              </Link>
-              {item ? (
-                <span>
-                  {" "}
-                  · {TYPE_LABELS[item.type as ObjectType] ?? item.type} · {formatDay(item.date)}
-                  {item.source_title ? ` · ${item.source_title}` : ""}
-                </span>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+    <li>
+      <Panel variant="muted">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {statement.label ? <Tag>{statement.label}</Tag> : null}
+          {APPLICABILITY_LABELS[statement.applicability] ? (
+            <StatusBadge status="pending" label={APPLICABILITY_LABELS[statement.applicability]} />
+          ) : null}
+        </div>
+        <p className="mt-1.5 text-sm leading-relaxed">{statement.text}</p>
+        <ul className="mt-2 grid gap-1.5">
+          {statement.item_ids.map((id) => {
+            const item = items.get(id);
+            return (
+              <li key={id} className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <RelationshipChip verb="evidenced by" direction="outgoing" status="inferred" />
+                {item ? <Tag>{TYPE_LABELS[item.type as ObjectType] ?? item.type}</Tag> : null}
+                <Link to="/knowledge/$id" params={{ id }} className="ckm-link">
+                  {item?.title ?? "A recorded item"}
+                </Link>
+                {item ? (
+                  <span>
+                    {formatDay(item.date)}
+                    {item.source_title ? ` · ${item.source_title}` : ""}
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </Panel>
     </li>
   );
 }
@@ -70,52 +74,98 @@ function AnswerPage() {
   const items = new Map(answer.items.map((i) => [i.id, i]));
   const { connections, hypotheses } = answer.proposals;
   const proposalCount = connections.length + hypotheses.length;
+  const [openParts, setOpenParts] = useState<Record<string, boolean>>({});
+  const allOpen = ANSWER_PARTS.every((part) => openParts[part.key]);
 
   const send = useMutation({
     mutationFn: () => sendProposalsToReview(inquiry, answer.proposals),
-    onSuccess: async (sent) => {
+    onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["inquiries"] }),
         queryClient.invalidateQueries({ queryKey: ["objects"] }),
         queryClient.invalidateQueries({ queryKey: ["relationships"] }),
         queryClient.invalidateQueries({ queryKey: ["events"] }),
       ]);
-      toast.success(`${sent.hypotheses} hypotheses and ${sent.connections} connections are waiting in Review.`);
     },
     onError: () => toast.error("The suggestions could not be sent. Please try again."),
   });
+  const sendButton = (
+    <Button disabled={send.isPending} onClick={() => send.mutate()}>
+      {send.isPending ? "Sending…" : `Send ${proposalCount} suggestions to Review`}
+    </Button>
+  );
 
   return (
-    <article>
-      <Link to="/ask" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Ask
-      </Link>
-      <h1 className="mt-3 text-3xl leading-tight font-medium">{inquiry.question}</h1>
-      <p className="mt-2 text-xs text-muted-foreground">
-        {formatWhen(inquiry.created_at)} · Generated by {inquiry.model ?? "a model"} from {answer.items.length} of your
-        items
-      </p>
-      <p className="mt-3 rounded-md border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
-        This answer is generated. It is a reading of your recorded items, not evidence in itself.
-        {inquiry.excluded_restricted > 0
-          ? ` ${inquiry.excluded_restricted} restricted items were left out.`
-          : inquiry.include_restricted
-            ? " Restricted material was included."
-            : ""}
-      </p>
+    <article className="km-flow">
+      <div>
+        <Link to="/ask" className="text-sm text-muted-foreground hover:text-foreground">
+          ← Ask
+        </Link>
+        <h1 className="mt-3 text-3xl leading-tight font-medium">{inquiry.question}</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <StatusBadge status="pending" label="Generated answer — not evidence in itself" />
+          <Tag>Built from {answer.items.length} of your items</Tag>
+          <Tag>
+            {inquiry.excluded_restricted > 0
+              ? `${inquiry.excluded_restricted} restricted items left out`
+              : inquiry.include_restricted
+                ? "Restricted material included"
+                : "No restricted material used"}
+          </Tag>
+          <span className="ckm-caption">
+            {formatWhen(inquiry.created_at)} · {inquiry.model ?? "a model"}
+          </span>
+        </div>
+      </div>
 
-      {answer.summary ? (
-        <p className="mt-5 max-w-3xl font-serif text-xl leading-snug">{answer.summary}</p>
-      ) : null}
+      {proposalCount === 0 ? (
+        <Notice
+          title="Next step: check the cited items"
+          action={<Link to="/ask" className={buttonVariants({ variant: "outline" })}>Ask another question</Link>}
+        >
+          This answer raised nothing new to decide. Open any cited item to see its source passage and connections.
+        </Notice>
+      ) : inquiry.proposals_sent_at ? (
+        <Notice
+          title="Next step: decide on the suggestions in Review"
+          action={<Link to="/review" className={buttonVariants()}>Go to Review</Link>}
+        >
+          {hypotheses.length} possible hypotheses and {connections.length} possible connections from this answer were
+          sent on {formatWhen(inquiry.proposals_sent_at)}. They join your knowledge only once you decide there.
+        </Notice>
+      ) : (
+        <Notice title={`Next step: send ${proposalCount} suggestions to Review`} action={sendButton}>
+          While answering, {hypotheses.length} possible hypotheses and {connections.length} possible connections came
+          up. They are not part of your knowledge unless you send them to Review and decide there.
+        </Notice>
+      )}
 
+      {answer.summary ? <p className="max-w-3xl text-lg leading-snug">{answer.summary}</p> : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-(--ckm-space-2)">
+        <h2 className="ckm-heading">The answer in {ANSWER_PARTS.length} parts</h2>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setOpenParts(Object.fromEntries(ANSWER_PARTS.map((part) => [part.key, !allOpen])))}
+        >
+          {allOpen ? "Hide all parts" : "Show all parts"}
+        </Button>
+      </div>
+
+      <div className="grid gap-(--ckm-space-3) md:grid-cols-2">
       {ANSWER_PARTS.map((part, index) => {
         const statements = answer.parts[part.key] ?? [];
         return (
-          <section key={part.key} className="mt-8">
-            <h2 className="text-xl font-medium">
-              <span className="font-mono text-base text-muted-foreground">{index + 1}</span> {part.title}
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">{part.hint}</p>
+          <CollapsiblePanel
+            key={part.key}
+            title={`${index + 1}. ${part.title} · ${statements.length}`}
+            open={openParts[part.key] ?? false}
+            onOpenChange={(open) => setOpenParts((parts) => ({ ...parts, [part.key]: open }))}
+            {...(openParts[part.key] ? { className: "md:col-span-2" } : {})}
+            hint={statements.length === 0 ? "Nothing in your knowledge speaks to this." : part.hint}
+          >
+            <p className="ckm-caption">{part.hint}</p>
             {statements.length === 0 ? (
               <p className="mt-3 text-sm text-muted-foreground">Nothing in your knowledge speaks to this.</p>
             ) : (
@@ -125,48 +175,47 @@ function AnswerPage() {
                 ))}
               </ul>
             )}
-          </section>
+          </CollapsiblePanel>
         );
       })}
+      </div>
 
       {proposalCount > 0 ? (
-        <section className="mt-10 rounded-md border border-border bg-accent/50 p-4">
-          <h2 className="text-xl font-medium">Suggestions for review</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            While answering, {connections.length} possible connections and {hypotheses.length} possible hypotheses
-            came up. They are not part of your knowledge unless you send them to Review and decide there.
-          </p>
-          <ul className="mt-3 grid gap-2 text-sm">
+        <CollapsiblePanel
+          title={`Suggestions for Review · ${proposalCount}`}
+          variant="muted"
+          hint={`${hypotheses.length} possible hypotheses and ${connections.length} possible connections. Open to read them before sending.`}
+        >
+          <ul className="grid gap-2 text-sm">
             {hypotheses.map((h) => (
-              <li key={h.proposition} className="rounded-md border border-border bg-card px-3 py-2">
-                <Tag>Hypothesis</Tag>
-                <p className="mt-1">{h.proposition}</p>
+              <li key={h.proposition}>
+                <Panel>
+                  <Tag>Hypothesis</Tag>
+                  <p className="mt-1">{h.proposition}</p>
+                </Panel>
               </li>
             ))}
             {connections.map((c) => (
-              <li key={`${c.from_id}-${c.to_id}-${c.type}`} className="rounded-md border border-border bg-card px-3 py-2">
-                <p>
-                  {items.get(c.from_id)?.title ?? "An item"}{" "}
-                  <Tag className="border-primary text-primary">{label(c.type)}</Tag>{" "}
-                  {items.get(c.to_id)?.title ?? "an item"}
-                </p>
-                {c.rationale ? <p className="mt-1 text-muted-foreground">{c.rationale}</p> : null}
+              <li key={`${c.from_id}-${c.to_id}-${c.type}`}>
+                <Panel>
+                  <p>
+                    {items.get(c.from_id)?.title ?? "An item"}{" "}
+                    <RelationshipChip verb={label(c.type)} direction="outgoing" status="proposed" />{" "}
+                    {items.get(c.to_id)?.title ?? "an item"}
+                  </p>
+                  {c.rationale ? <p className="mt-1 text-muted-foreground">{c.rationale}</p> : null}
+                </Panel>
               </li>
             ))}
           </ul>
           <div className="mt-3">
             {inquiry.proposals_sent_at ? (
-              <p className="text-sm text-muted-foreground">
-                Sent to <Link to="/review" className="text-primary underline underline-offset-4">Review</Link> on{" "}
-                {formatWhen(inquiry.proposals_sent_at)}.
-              </p>
+              <Link to="/review" className={buttonVariants()}>Go to Review</Link>
             ) : (
-              <Button disabled={send.isPending} onClick={() => send.mutate()}>
-                {send.isPending ? "Sending…" : "Send suggestions to Review"}
-              </Button>
+              sendButton
             )}
           </div>
-        </section>
+        </CollapsiblePanel>
       ) : null}
     </article>
   );

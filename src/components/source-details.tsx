@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -129,6 +130,9 @@ export function SourceDetails({ source }: { source: SourceSummary }) {
             Reference material only (not evidence)
           </label>
           <DialogFooter>
+            <Link to="/knowledge" search={{ source: source.id }} className={buttonVariants({ variant: "ghost" })}>
+              See knowledge from this source
+            </Link>
             <Button type="submit" disabled={save.isPending}>
               {save.isPending ? "Saving…" : "Save details"}
             </Button>

@@ -504,3 +504,40 @@ export function formatDay(iso: string | null | undefined): string {
     timeZone: "UTC",
   });
 }
+
+/**
+ * What is waiting for a decision in Review. Links from a generated hypothesis to the items it was
+ * built on are shown with the hypothesis, so they are not counted on their own.
+ */
+/**
+ * What belongs to one source: the items extracted from it, and the items linked to those
+ * (discovered hypotheses and connected items), kept apart so they are never confused.
+ */
+export function itemsForSource(
+  objects: { id: string; source_id: string | null }[],
+  relationships: { source_object_id: string; target_object_id: string }[],
+  sourceId: string,
+): { extracted: Set<string>; connected: Set<string> } {
+  const extracted = new Set(objects.filter((o) => o.source_id === sourceId).map((o) => o.id));
+  const known = new Set(objects.map((o) => o.id));
+  const connected = new Set<string>();
+  for (const r of relationships) {
+    const from = extracted.has(r.source_object_id);
+    const to = extracted.has(r.target_object_id);
+    if (from && !to && known.has(r.target_object_id)) connected.add(r.target_object_id);
+    if (to && !from && known.has(r.source_object_id)) connected.add(r.source_object_id);
+  }
+  return { extracted, connected };
+}
+
+export function pendingReview(
+  objects: { id: string; type: string; epistemic_status: string }[],
+  relationships: { status: string; type: string; source_object_id: string }[],
+): { hypotheses: number; connections: number; total: number } {
+  const typeById = new Map(objects.map((o) => [o.id, o.type]));
+  const hypotheses = objects.filter((o) => o.type === "hypothesis" && o.epistemic_status === "proposed").length;
+  const connections = relationships.filter(
+    (r) => r.status === "candidate" && !(r.type === "derived_from" && typeById.get(r.source_object_id) === "hypothesis"),
+  ).length;
+  return { hypotheses, connections, total: hypotheses + connections };
+}

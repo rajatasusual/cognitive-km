@@ -1,10 +1,12 @@
-import { ContextHeader } from "@/design-system/design-system---cognitive-km-83294a";
+import { KEEP_TAB_OPEN, longTask, useTaskRunning } from "@/components/background-tasks";
+import { ContextHeader, Notice } from "@/design-system/design-system---cognitive-km-83294a";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { CollapsiblePanel, LimitedList } from "@/components/collapsible-panel";
 import { LoadError, MissingPage } from "@/components/route-feedback";
 import { formatWhen } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -37,7 +39,10 @@ function AskPage() {
   const [includeRestricted, setIncludeRestricted] = useState(false);
   const suggestions = promptSources.flatMap((s) => promptsIn(s.content)).slice(0, 20);
 
+  const router = useRouter();
+  const answering = useTaskRunning("answer");
   const run = useMutation({
+    ...longTask("answer", "Answer", "/ask", "Ask", { quiet: true }),
     mutationFn: () => ask({ data: { question: question.trim(), includeRestricted } }),
     onSuccess: async (result) => {
       if (!result.ok) {
@@ -48,7 +53,12 @@ function AskPage() {
         queryClient.invalidateQueries({ queryKey: ["inquiries"] }),
         queryClient.invalidateQueries({ queryKey: ["events"] }),
       ]);
-      await navigate({ to: "/ask/$id", params: { id: result.id } });
+      // The question carries on after this page is left; only open the answer for someone still waiting here.
+      if (router.state.location.pathname === "/ask") await navigate({ to: "/ask/$id", params: { id: result.id } });
+      else
+        toast.success("Your answer is ready.", {
+          action: { label: "Open answer", onClick: () => void router.navigate({ to: "/ask/$id", params: { id: result.id } }) },
+        });
     },
     onError: () => toast.error("The answer could not be produced. Your question is still here; try again."),
   });
@@ -72,37 +82,42 @@ function AskPage() {
             maxLength={600}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            disabled={run.isPending}
+            disabled={answering}
           />
         </div>
         <div className="flex items-center gap-2">
-          <Switch id="ask-restricted" checked={includeRestricted} onCheckedChange={setIncludeRestricted} disabled={run.isPending} />
+          <Switch id="ask-restricted" checked={includeRestricted} onCheckedChange={setIncludeRestricted} disabled={answering} />
           <Label htmlFor="ask-restricted" className="font-normal">
             Include restricted material
           </Label>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={run.isPending || question.trim().length < 5}>
-            {run.isPending ? "Working on the answer…" : "Ask"}
+          <Button type="submit" disabled={answering || question.trim().length < 5}>
+            Ask
           </Button>
-          {run.isPending ? (
-            <span className="text-sm text-muted-foreground" role="status">
-              Reading your knowledge. This can take a couple of minutes.
-            </span>
-          ) : null}
         </div>
+        {answering ? (
+          <div role="status">
+            <Notice title="Working on the answer…">
+              Reading your knowledge and checking every statement against a recorded item. This can take a couple of
+              minutes. {KEEP_TAB_OPEN} The answer opens here when it is ready.
+            </Notice>
+          </div>
+        ) : null}
       </form>
 
       {suggestions.length > 0 ? (
-        <section className="mt-8">
-          <h2 className="text-xl font-medium">Suggested questions</h2>
-          <p className="mt-1 text-sm text-muted-foreground">From the test prompts in your imported files.</p>
-          <ul className="mt-3 grid gap-1.5">
+        <CollapsiblePanel
+          title={`Suggested questions · ${suggestions.length}`}
+          className="mt-5"
+          hint="From the test prompts in your imported files. Choosing one fills in the question box."
+        >
+          <ul className="grid gap-1.5">
             {suggestions.map((q) => (
               <li key={q}>
                 <button
                   type="button"
-                  disabled={run.isPending}
+                  disabled={answering}
                   onClick={() => setQuestion(q)}
                   className="w-full cursor-pointer rounded-md border border-border bg-card px-3 py-2 text-left text-sm hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -111,26 +126,25 @@ function AskPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </CollapsiblePanel>
       ) : null}
 
-      <section className="mt-8">
-        <h2 className="text-xl font-medium">Earlier questions</h2>
+      <CollapsiblePanel title={`Earlier questions · ${inquiries.length}`} className="mt-5" defaultOpen>
         {inquiries.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">Nothing asked yet.</p>
+          <p className="text-sm text-muted-foreground">Nothing asked yet.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
-            {inquiries.map((q) => (
+          <LimitedList items={inquiries} limit={4} noun="questions">
+            {(q) => (
               <li key={q.id}>
-                <Link to="/ask/$id" params={{ id: q.id }} className="block px-4 py-3 hover:bg-muted/60">
+                <Link to="/ask/$id" params={{ id: q.id }} className="block rounded-md border border-border bg-card px-4 py-3 hover:bg-muted/60">
                   <p className="font-medium">{q.question}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">{formatWhen(q.created_at)}</p>
                 </Link>
               </li>
-            ))}
-          </ul>
+            )}
+          </LimitedList>
         )}
-      </section>
+      </CollapsiblePanel>
     </div>
   );
 }

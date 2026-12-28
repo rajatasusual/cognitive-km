@@ -202,7 +202,7 @@ function AdminUsers() {
                   <StatusBadge status={editing.user.memberships[0]?.status ?? "active"} />
                   {canManage
                     ? MEMBER_STATUSES.filter((s) => s !== editing.user.memberships[0]?.status).map((s) => (
-                        <Button key={s} type="button" size="sm" variant="outline" onClick={() => setTarget(s)}>
+                        <Button key={s} type="button" size="sm" variant={s === "active" ? "outline" : "destructive"} onClick={() => setTarget(s)}>
                           {VERB[s]}
                         </Button>
                       ))

@@ -3,7 +3,15 @@ import { createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@t
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { EventList } from "@/components/event-list";
+import { AddConnection } from "@/components/add-connection";
+import { CollapsiblePanel } from "@/components/collapsible-panel";
+import { timelineEvents } from "@/components/event-list";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { canEditHypothesisTerms } from "@/lib/km-governance";
 import {
   HypothesisDetailsDialog,
@@ -11,7 +19,8 @@ import {
   ScopeSection,
 } from "@/components/hypothesis-sections";
 import { TransitionDialog } from "@/components/transition-dialog";
-import { formatWhen, StatusBadge, Tag } from "@/components/status-badge";
+import { formatWhen, knowledgeStatus, StatusBadge, Tag } from "@/components/status-badge";
+import { EvidencePanel, KnowledgeTimeline, Notice, RelationshipExplorer } from "@/design-system/design-system---cognitive-km-83294a";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,15 +33,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   formatDay,
   GENERAL_STATES,
@@ -44,7 +44,6 @@ import {
   nextHypothesisStates,
   ORIGIN_LABELS,
   readHypothesisDetails,
-  RELATIONSHIP_TYPES,
   TYPE_LABELS,
   type HypothesisState,
   type ObjectType,
@@ -52,7 +51,6 @@ import {
 import { confirmedSide } from "@/lib/km-confidence";
 import { hasTriggeredFalsifier, readInvestigationResult } from "@/lib/km-evidence";
 import {
-  createRelationship,
   deleteObject,
   investigationsQuery,
   objectEventsQuery,
@@ -61,6 +59,7 @@ import {
   Refused,
   relationshipsQuery,
   scopeVersionsQuery,
+  type Relationship,
   setEvidenceStatus,
   setInstitutionalStatus,
   sourcesQuery,
@@ -97,15 +96,6 @@ export const Route = createFileRoute("/_authenticated/knowledge/$id")({
   ),
 });
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-8">
-      <h2 className="text-xl font-medium">{title}</h2>
-      <div className="mt-3">{children}</div>
-    </section>
-  );
-}
-
 function DetailPage() {
   const { id } = Route.useParams();
   const { data: object } = useSuspenseQuery(objectQuery(id));
@@ -115,9 +105,18 @@ function DetailPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const [relType, setRelType] = useState<string>("supports");
-  const [relTarget, setRelTarget] = useState<string>("");
-  const [relWhy, setRelWhy] = useState("");
+  const [openSection, setOpenSection] = useState<Record<string, boolean>>({});
+  /** Opens a folded section and brings it into view; used by the actions beside the title. */
+  const reveal = (section: string) => {
+    setOpenSection((s) => ({ ...s, [section]: true }));
+    requestAnimationFrame(() => document.getElementById(`item-${section}`)?.scrollIntoView({ block: "start" }));
+  };
+  const section = (name: string, startOpen = false) => ({
+    id: `item-${name}`,
+    open: openSection[name] ?? startOpen,
+    onOpenChange: (open: boolean) => setOpenSection((s) => ({ ...s, [name]: open })),
+    className: "km-section",
+  });
   const [deciding, setDeciding] = useState<HypothesisState | null>(null);
   const [editing, setEditing] = useState(false);
 
@@ -138,27 +137,6 @@ function DetailPage() {
   const changeApproval = useMutation({
     mutationFn: (next: string) => setInstitutionalStatus(object, next),
     onSuccess: refresh,
-    onError: failed,
-  });
-  const addLink = useMutation({
-    mutationFn: () =>
-      createRelationship(
-        {
-          source_object_id: object.id,
-          target_object_id: relTarget,
-          type: relType,
-          origin: "human",
-          status: "assessed",
-          rationale: relWhy.trim(),
-        },
-        object.title,
-      ),
-    onSuccess: async () => {
-      setRelTarget("");
-      setRelWhy("");
-      await refresh();
-      toast.success("Connection added");
-    },
     onError: failed,
   });
   const remove = useMutation({
@@ -185,6 +163,13 @@ function DetailPage() {
   const source = sourceById.get(object.source_id ?? "") ?? null;
   const statement = readStatementDetails(object.details);
   const restricted = isRestricted(source?.classification, object.details);
+  const evidenceDetail = [
+    source?.source_family ? `Source family: ${source.source_family}` : null,
+    statement.said_by ? `Said or decided by: ${statement.said_by}` : null,
+    statement.standing && statement.standing !== "unstated" ? `Source standing: ${label(statement.standing)}` : null,
+    statement.cites ? `Repeats or derives from: ${statement.cites} — not independent of it` : null,
+    !object.source_excerpt ? "No exact passage was matched in the source" : null,
+  ].filter((value): value is string => !!value).join(" · ");
   const dateOf = (o: { occurred_on: string | null; source_id: string | null }) =>
     o.occurred_on ?? sourceById.get(o.source_id ?? "")?.document_date ?? null;
 
@@ -193,7 +178,26 @@ function DetailPage() {
   const support = confirmedSide(id, relationships, byId, sourceById, "support");
   const opposition = confirmedSide(id, relationships, byId, sourceById, "oppose");
   const candidateLinks = links.filter((r) => r.status === "candidate").length;
+  const explorerItems = links.map((r) => {
+    const outgoing = r.source_object_id === id;
+    const otherId = outgoing ? r.target_object_id : r.source_object_id;
+    const other = byId.get(otherId);
+    const otherSource = other?.source_id ? sourceById.get(other.source_id) : undefined;
+    return {
+      id: r.id,
+      label: label(r.type),
+      target: other?.title ?? "An older item",
+      kind: other ? TYPE_LABELS[other.type as ObjectType] ?? other.type : "Knowledge asset",
+      status: r.status === "candidate" ? (r.origin === "generated" ? "inferred" as const : "proposed" as const) : knowledgeStatus(r.status),
+      direction: outgoing ? "outgoing" as const : "incoming" as const,
+      ...(r.rationale ? { rationale: r.rationale } : {}),
+      ...(otherSource?.title ? { evidence: otherSource.title } : {}),
+    };
+  });
 
+  const statusChoices: readonly string[] = isHypothesis
+    ? nextStates
+    : GENERAL_STATES.filter((s) => s !== object.epistemic_status);
   const investigations = useQuery({ ...investigationsQuery(id), enabled: isHypothesis });
   const scopes = useQuery({ ...scopeVersionsQuery(id), enabled: isHypothesis });
   const latestRun = (investigations.data ?? []).find((i) => i.status === "completed");
@@ -237,7 +241,41 @@ function DetailPage() {
           {dateOf(object) ? ` · refers to ${formatDay(dateOf(object))}` : ""} · added {formatWhen(object.created_at)}
         </span>
       </div>
-      <h1 className="mt-3 text-3xl leading-tight font-medium">{object.title}</h1>
+      <div className="mt-3 grid gap-(--ckm-space-3) md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
+        <h1 className="text-3xl leading-tight font-medium">{object.title}</h1>
+        <div className="flex flex-wrap items-center gap-(--ckm-space-2)">
+          {isHypothesis ? (
+            <Button size="sm" onClick={() => reveal("investigation")}>
+              Investigate
+            </Button>
+          ) : null}
+          {isHypothesis && (scopes.data ?? []).length > 0 ? (
+            <Button size="sm" variant="outline" onClick={() => reveal("scope")}>
+              Scope
+            </Button>
+          ) : null}
+          {statusChoices.length > 0 ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" disabled={changeEvidence.isPending}>
+                  Change status
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {statusChoices.map((s) => (
+                  <DropdownMenuItem
+                    key={s}
+                    {...(["rejected", "archived", "superseded"].includes(s) ? { className: "text-(--ckm-danger)" } : {})}
+                    onSelect={() => (isHypothesis ? setDeciding(s as HypothesisState) : changeEvidence.mutate(s))}
+                  >
+                    Mark {label(s).toLowerCase()}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
+      </div>
       {object.content && object.content !== object.title ? (
         <p className="mt-3 max-w-3xl whitespace-pre-wrap leading-relaxed">{object.content}</p>
       ) : null}
@@ -249,69 +287,47 @@ function DetailPage() {
       ) : null}
 
       {object.origin === "extracted" ? (
-        <Section title="Where this came from">
-          <div className="rounded-md border border-border bg-card p-4">
-            <p className="text-sm text-muted-foreground">
-              Source: <span className="font-medium text-foreground">{source?.title ?? "A source that was removed"}</span>
-            </p>
-            {object.source_excerpt ? (
-              <blockquote className="mt-3 border-l-2 border-primary pl-3 font-serif text-lg leading-snug">
-                “{object.source_excerpt}”
-              </blockquote>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">
-                No exact passage could be matched in the source for this item.
-              </p>
-            )}
-            <dl className="mt-3 grid gap-2 text-sm">
-              {statement.said_by ? (
-                <div>
-                  <dt className="inline font-medium">Said or decided by: </dt>
-                  <dd className="inline text-muted-foreground">{statement.said_by}</dd>
-                </div>
-              ) : null}
-              {statement.standing && statement.standing !== "unstated" ? (
-                <div>
-                  <dt className="inline font-medium">The source describes it as: </dt>
-                  <dd className="inline text-muted-foreground">{label(statement.standing)}</dd>
-                </div>
-              ) : null}
-              {statement.cites ? (
-                <div>
-                  <dt className="inline font-medium">Repeats or derives from: </dt>
-                  <dd className="inline text-muted-foreground">{statement.cites} — not independent of it</dd>
-                </div>
-              ) : null}
-              {source?.source_family ? (
-                <div>
-                  <dt className="inline font-medium">Source family: </dt>
-                  <dd className="inline text-muted-foreground">{source.source_family}</dd>
-                </div>
-              ) : null}
-              {statement.caveats.length ? (
-                <div>
-                  <dt className="font-medium">Caveats the source attaches</dt>
-                  <dd className="mt-1 text-muted-foreground">
-                    <ul className="list-disc pl-5">
-                      {statement.caveats.map((c) => (
-                        <li key={c}>{c}</li>
-                      ))}
-                    </ul>
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
-            <p className="mt-3 text-xs text-muted-foreground">
-              This shows the statement was made, and how the source itself describes it. It does not show the
-              statement is accurate.
-            </p>
-          </div>
-        </Section>
+        <CollapsiblePanel bare title="Where this came from" {...section("evidence", true)}>
+          <EvidencePanel
+            title=""
+            sources={[{
+              id: source?.id ?? object.id,
+              name: source?.title ?? "A source that was removed",
+              type: source?.kind ?? "Source",
+              ...(evidenceDetail ? { detail: evidenceDetail } : {}),
+              capturedAt: formatWhen(object.created_at),
+              ...(object.source_excerpt ? { excerpt: object.source_excerpt } : {}),
+              state: "extracted",
+            }]}
+            provenance={[
+              { label: "Source captured", detail: `${source?.title ?? "Source"} · ${formatWhen(object.created_at)}`, state: "complete" },
+              { label: "Statement extracted", detail: "AI extraction; the exact passage is available above", state: "complete" },
+              {
+                label: "Human review",
+                detail: object.epistemic_status === "unverified" ? "Still needed before this counts as verified" : label(object.epistemic_status),
+                state: object.epistemic_status === "unverified" ? "current" : "complete",
+              },
+            ]}
+          />
+          {statement.caveats.length ? (
+            <Notice variant="warning" title="Caveats the source attaches" className="mt-3">
+              <ul className="list-disc pl-5">
+                {statement.caveats.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </Notice>
+          ) : null}
+        </CollapsiblePanel>
       ) : null}
 
       {isHypothesis ? (
-        <Section title="The hypothesis">
-          <dl className="grid gap-4 rounded-md border border-border bg-card p-4 text-sm">
+        <CollapsiblePanel
+          title="The hypothesis"
+          hint={details.mechanism ? `Mechanism: ${details.mechanism.slice(0, 140)}${details.mechanism.length > 140 ? "…" : ""}` : "No mechanism stated yet."}
+          {...section("terms")}
+        >
+          <dl className="grid gap-4 text-sm">
             <div>
               <dt className="font-medium">Proposed mechanism</dt>
               <dd className="mt-1 text-muted-foreground">{details.mechanism || "Not stated yet."}</dd>
@@ -352,7 +368,7 @@ function DetailPage() {
               </Button>
             </div>
           ) : null}
-        </Section>
+        </CollapsiblePanel>
       ) : null}
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -374,38 +390,9 @@ function DetailPage() {
               {candidateLinks > 0 ? ` ${candidateLinks} suggested ${candidateLinks === 1 ? "connection does" : "connections do"} not count until assessed in Review.` : ""}
             </p>
           ) : null}
-          {isHypothesis ? (
-            nextStates.length ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {nextStates.map((s) => (
-                  <Button
-                    key={s}
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setDeciding(s)}
-                  >
-                    Mark {label(s).toLowerCase()}
-                  </Button>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-muted-foreground">This is a final state.</p>
-            )
-          ) : (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {GENERAL_STATES.filter((s) => s !== object.epistemic_status).map((s) => (
-                <Button
-                  key={s}
-                  size="sm"
-                  variant="outline"
-                  disabled={changeEvidence.isPending}
-                  onClick={() => changeEvidence.mutate(s)}
-                >
-                  Mark {s}
-                </Button>
-              ))}
-            </div>
-          )}
+          <p className="mt-3 text-sm text-muted-foreground">
+            {statusChoices.length > 0 ? "Use “Change status” beside the title to record a decision." : "This is a final state."}
+          </p>
         </section>
 
         <section className="rounded-md border border-border bg-card p-4">
@@ -423,7 +410,7 @@ function DetailPage() {
               </Button>
             ) : null}
             {object.institutional_status !== "declined" ? (
-              <Button size="sm" variant="outline" disabled={changeApproval.isPending} onClick={() => changeApproval.mutate("declined")}>
+              <Button size="sm" variant="destructive" disabled={changeApproval.isPending} onClick={() => changeApproval.mutate("declined")}>
                 Decline
               </Button>
             ) : null}
@@ -437,15 +424,20 @@ function DetailPage() {
       </div>
 
       {isHypothesis && (scopes.data ?? []).length > 0 ? (
-        <Section title="Scope">
+        <CollapsiblePanel bare title="Scope" hint="Where and when this hypothesis is accepted." {...section("scope", true)}>
           <ScopeSection object={object} versions={scopes.data ?? []} />
-        </Section>
+        </CollapsiblePanel>
       ) : null}
 
       {isHypothesis ? (
-        <Section title="Investigation">
+        <CollapsiblePanel
+          bare
+          title={`Investigation · ${(investigations.data ?? []).length} ${(investigations.data ?? []).length === 1 ? "run" : "runs"}`}
+          hint={latestRun ? "A finished report is ready. Open to read it or run another." : "No report yet. Open to run an investigation."}
+          {...section("investigation", true)}
+        >
           <InvestigationSection object={object} investigations={investigations.data ?? []} />
-        </Section>
+        </CollapsiblePanel>
       ) : null}
 
       {deciding ? (
@@ -453,93 +445,34 @@ function DetailPage() {
       ) : null}
       {editing ? <HypothesisDetailsDialog object={object} onClose={() => setEditing(false)} /> : null}
 
-      <Section title="Connections">
-        {links.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Not connected to anything yet.</p>
-        ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
-            {links.map((r) => {
-              const outgoing = r.source_object_id === id;
-              const otherId = outgoing ? r.target_object_id : r.source_object_id;
-              const other = byId.get(otherId);
-              return (
-                <li key={r.id} className="px-4 py-3 text-sm">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-muted-foreground">{outgoing ? "This" : "↳"}</span>
-                    <Tag className="border-primary text-primary">{label(r.type)}</Tag>
-                    {outgoing ? null : <span className="text-muted-foreground">this:</span>}
-                    <StatusBadge status={r.status} />
-                    {r.contradiction_type ? <Tag>{r.contradiction_type}</Tag> : null}
-                    {r.origin === "generated" ? <span className="text-xs text-muted-foreground">Generated</span> : null}
-                  </div>
-                  <Link
-                    to="/knowledge/$id"
-                    params={{ id: otherId }}
-                    className="mt-1 block font-medium underline decoration-border underline-offset-4"
-                  >
-                    {other?.title ?? "An older item"}
-                  </Link>
-                  {r.rationale ? <p className="mt-1 text-muted-foreground">{r.rationale}</p> : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
+      <CollapsiblePanel
+        bare
+        title={`Connections · ${links.length}`}
+        hint={links.length === 0 ? "Nothing is connected to this item yet." : `${links.length - candidateLinks} recorded and ${candidateLinks} suggested. Open for the map, the list and each reason.`}
+        {...section("connections", true)}
+      >
+        <RelationshipExplorer
+          center={object.title}
+          items={explorerItems}
+          defaultView="list"
+          title="Relationship map and list"
+          onOpen={(item) => {
+            const relationship = links.find((r) => r.id === item.id);
+            if (!relationship) return;
+            const otherId = relationship.source_object_id === id ? relationship.target_object_id : relationship.source_object_id;
+            void navigate({ to: "/knowledge/$id", params: { id: otherId } });
+          }}
+        />
         {others.length > 0 ? (
-          <form
-            className="mt-4 grid gap-3 rounded-md border border-border bg-card p-4 sm:grid-cols-[11rem_minmax(0,1fr)]"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (relTarget) addLink.mutate();
-            }}
-          >
-            <div className="grid gap-1.5">
-              <Label htmlFor="rel-type">This item…</Label>
-              <Select value={relType} onValueChange={setRelType}>
-                <SelectTrigger id="rel-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {RELATIONSHIP_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {label(t)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid min-w-0 gap-1.5">
-              <Label htmlFor="rel-target">…this other item</Label>
-              <Select value={relTarget} onValueChange={setRelTarget}>
-                <SelectTrigger id="rel-target" className="min-w-0 [&>span]:truncate">
-                  <SelectValue placeholder="Choose an item" />
-                </SelectTrigger>
-                <SelectContent className="max-w-[90vw]">
-                  {others.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>
-                      {o.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5 sm:col-span-2">
-              <Label htmlFor="rel-why">Why, and under what conditions</Label>
-              <Input id="rel-why" value={relWhy} onChange={(e) => setRelWhy(e.target.value)} />
-            </div>
-            <div className="sm:col-span-2">
-              <Button type="submit" variant="outline" disabled={!relTarget || addLink.isPending}>
-                {addLink.isPending ? "Adding…" : "Add connection"}
-              </Button>
-            </div>
-          </form>
+          <CollapsiblePanel title="Add a connection" headingLevel={3} className="mt-4" hint="Record a link from this item to another, with the reason.">
+            <AddConnection object={object} others={others} />
+          </CollapsiblePanel>
         ) : null}
-      </Section>
+      </CollapsiblePanel>
 
       {timeline.length > 1 ? (
-        <Section title="Timeline">
-          <p className="-mt-1 mb-3 text-xs text-muted-foreground">
+        <CollapsiblePanel title={`Timeline · ${timeline.length}`} hint="This item and everything connected to it, in the order it happened." {...section("timeline")}>
+          <p className="mb-3 text-xs text-muted-foreground">
             This item and everything connected to it, in the order it happened. Undated items come last.
           </p>
           <ol className="grid gap-0 border-l-2 border-border pl-4">
@@ -566,17 +499,22 @@ function DetailPage() {
               </li>
             ))}
           </ol>
-        </Section>
+        </CollapsiblePanel>
       ) : null}
 
-      <Section title="Change history">
-        {events.length ? <EventList events={events} /> : <p className="text-sm text-muted-foreground">No changes recorded.</p>}
-      </Section>
+      <CollapsiblePanel
+        bare
+        title={`Change history · ${events.length}`}
+        hint={events[0] ? `Last change: ${label(events[0].event_type)}, ${formatWhen(events[0].created_at)}.` : "No changes recorded yet."}
+        {...section("history")}
+      >
+        <KnowledgeTimeline title="" events={timelineEvents(events)} />
+      </CollapsiblePanel>
 
       <div className="mt-10 border-t border-border pt-5">
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="ghost" className="text-negative hover:text-negative">
+            <Button variant="destructive">
               Delete this item
             </Button>
           </AlertDialogTrigger>
@@ -589,7 +527,9 @@ function DetailPage() {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Keep it</AlertDialogCancel>
-              <AlertDialogAction onClick={() => remove.mutate()}>Delete</AlertDialogAction>
+              <AlertDialogAction asChild>
+                <Button variant="destructive" onClick={() => remove.mutate()}>Delete</Button>
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

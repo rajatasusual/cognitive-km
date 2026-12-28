@@ -79,7 +79,7 @@ function TenantPage() {
                 <Button variant="outline" onClick={() => { setEditError(null); setDraft(t); }}>Edit configuration</Button>
               ) : null}
               {nextStatuses.map((s) => (
-                <Button key={s} variant={actionFor(s)?.destructive ? "outline" : "default"} onClick={() => setTarget(s)}>
+                <Button key={s} variant={actionFor(s)?.destructive ? "destructive" : "default"} onClick={() => setTarget(s)}>
                   {actionFor(s)?.label ?? s}
                 </Button>
               ))}

@@ -148,7 +148,7 @@ export function EntityPage({
                       ? def.statuses
                           .filter((s) => s !== editing.status)
                           .map((s) => (
-                            <Button key={s} type="button" size="sm" variant="outline" onClick={() => setPending(s)}>
+                            <Button key={s} type="button" size="sm" variant={s === "archived" || s === "inactive" ? "destructive" : "outline"} onClick={() => setPending(s)}>
                               {def.statusActions[s] ?? label(s)}
                             </Button>
                           ))

@@ -28,7 +28,7 @@ export function statusOptions(statuses: readonly string[]) {
   return statuses.map((s) => ({ value: s, label: label(s) }));
 }
 
-/** Search box, filters and actions above a table. Search is applied after a short pause in typing. */
+/** Search box, filters and actions above a table. Search runs only when asked for (the button or Enter), so typing sends nothing to the database. */
 export function TableToolbar({
   search,
   onSearch,
@@ -46,22 +46,38 @@ export function TableToolbar({
 }) {
   const [draft, setDraft] = useState(search ?? "");
   useEffect(() => setDraft(search ?? ""), [search]);
-  useEffect(() => {
-    if (!onSearch || draft === (search ?? "")) return;
-    const t = setTimeout(() => onSearch(draft), 350);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft]);
 
   return (
     <div className="flex flex-wrap items-end gap-2">
       {onSearch ? (
-        <div className="min-w-48 flex-1">
+        <form
+          role="search"
+          className="flex min-w-48 flex-1 items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSearch(draft.trim());
+          }}
+        >
           <label className="sr-only" htmlFor="table-search">
             Search
           </label>
           <Input id="table-search" type="search" value={draft} placeholder={placeholder ?? "Search"} onChange={(e) => setDraft(e.target.value)} />
-        </div>
+          <Button type="submit" variant="outline">
+            Search
+          </Button>
+          {search ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setDraft("");
+                onSearch("");
+              }}
+            >
+              Clear
+            </Button>
+          ) : null}
+        </form>
       ) : null}
       {filters.map((f) => (
         <Select key={f.key} value={f.value || ALL} onValueChange={(v) => onFilter?.(f.key, v === ALL ? "" : v)}>

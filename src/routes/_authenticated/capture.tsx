@@ -1,15 +1,15 @@
-import { ContextHeader } from "@/design-system/design-system---cognitive-km-83294a";
+import { ContextHeader, Notice } from "@/design-system/design-system---cognitive-km-83294a";
 import { LoadError, MissingPage } from "@/components/route-feedback";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { SourceDetails } from "@/components/source-details";
-import { formatWhen, Tag } from "@/components/status-badge";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { KEEP_TAB_OPEN, longTask, useTaskResult, useTaskRunning } from "@/components/background-tasks";
+import { SourceList, StagedFiles, type StagedFile } from "@/components/capture-sections";
+import { CollapsiblePanel } from "@/components/collapsible-panel";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -20,8 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { formatDay, isRestricted } from "@/lib/km";
-import { createSource, objectsQuery, sourcesQuery } from "@/lib/km-data";
+import { pendingReview } from "@/lib/km";
+import { createSource, objectsQuery, relationshipsQuery, sourcesQuery } from "@/lib/km-data";
 import {
   ACCEPTED,
   guessDate,
@@ -43,6 +43,7 @@ export const Route = createFileRoute("/_authenticated/capture")({
     Promise.all([
       context.queryClient.ensureQueryData(sourcesQuery),
       context.queryClient.ensureQueryData(objectsQuery),
+      context.queryClient.ensureQueryData(relationshipsQuery),
     ]),
   component: CapturePage,
 });
@@ -50,21 +51,20 @@ export const Route = createFileRoute("/_authenticated/capture")({
 const KINDS = ["document", "meeting transcript", "email", "conversation", "note", "dataset summary"];
 const MAX_TEXT = 200_000;
 
-interface StagedFile {
-  path: string;
-  title: string;
-  kind: string;
-  content: string;
-  error: string | null;
-  duplicate: boolean;
-  extract: boolean;
-  entry: RegisterEntry | null;
-  date: string | null;
+/** What the last extraction did, kept on screen until the next one so the next step stays visible. */
+interface Handoff {
+  outcome: "done" | "partial" | "failed";
+  text: string;
+  /** How many items existed before, so the new ones can be counted. */
+  before: number;
+  /** The one source to try again, when a single extraction failed. */
+  retry?: string;
 }
 
 function CapturePage() {
   const { data: sources } = useSuspenseQuery(sourcesQuery);
   const { data: objects } = useSuspenseQuery(objectsQuery);
+  const { data: relationships } = useSuspenseQuery(relationshipsQuery);
   const queryClient = useQueryClient();
   const extract = useServerFn(extractFromSource);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -74,18 +74,24 @@ function CapturePage() {
   const [staged, setStaged] = useState<StagedFile[]>([]);
   const [reading, setReading] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [handoff, setHandoff] = useTaskResult<Handoff>("extraction");
+  const itemCount = () => queryClient.getQueryData(objectsQuery.queryKey)?.length ?? 0;
 
   async function refresh() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["sources"] }),
       queryClient.invalidateQueries({ queryKey: ["objects"] }),
+      queryClient.invalidateQueries({ queryKey: ["relationships"] }),
       queryClient.invalidateQueries({ queryKey: ["events"] }),
     ]);
   }
 
   /** Extracts several sources, three at a time, and reports how many did not finish. */
   const runQueue = useMutation({
+    ...longTask("extraction", "Extraction", "/capture", "Capture"),
     mutationFn: async (ids: string[]) => {
+      const before = itemCount();
+      setHandoff(null);
       let next = 0;
       let done = 0;
       let failed = 0;
@@ -106,26 +112,43 @@ function CapturePage() {
         }
       };
       await Promise.all([worker(), worker(), worker()]);
-      return { total: ids.length, failed };
+      return { total: ids.length, failed, before };
     },
     onSettled: async () => {
       setProgress(null);
       await refresh();
     },
-    onSuccess: ({ total, failed }) => {
-      if (failed === 0) toast.success(`Statements extracted from ${total} ${total === 1 ? "source" : "sources"}.`);
-      else toast.error(`${failed} of ${total} sources were not extracted. Use “Extract remaining” to continue.`);
+    onSuccess: ({ total, failed, before }) => {
+      const done = total - failed;
+      setHandoff({
+        outcome: failed === 0 ? "done" : done === 0 ? "failed" : "partial",
+        text:
+          failed === 0
+            ? `Statements were extracted from ${total} ${total === 1 ? "source" : "sources"}.`
+            : `${failed} of ${total} sources were not extracted. What was read is saved.`,
+        before,
+      });
     },
+    onError: () => toast.error("Extraction did not finish. Your sources are saved; you can try again."),
   });
 
   const runExtraction = useMutation({
-    mutationFn: (sourceId: string) => extract({ data: { sourceId } }),
-    onSuccess: async (result) => {
-      await refresh();
-      if (result.ok) toast.success(result.summary);
-      else toast.error(result.error);
+    ...longTask("extraction", "Extraction", "/capture", "Capture"),
+    mutationFn: async (sourceId: string) => {
+      const before = itemCount();
+      setHandoff(null);
+      return { result: await extract({ data: { sourceId } }), before, sourceId };
     },
-    onError: () => toast.error("Extraction did not finish. The source is saved; you can try again."),
+    onSuccess: async ({ result, before, sourceId }) => {
+      await refresh();
+      setHandoff(
+        result.ok
+          ? { outcome: "done", text: result.summary, before }
+          : { outcome: "failed", text: result.error, before, retry: sourceId },
+      );
+    },
+    onError: (_error, sourceId) =>
+      setHandoff({ outcome: "failed", text: "Extraction did not finish. The source is saved.", before: itemCount(), retry: sourceId }),
   });
 
   const save = useMutation({
@@ -134,7 +157,6 @@ function CapturePage() {
       setTitle("");
       setContent("");
       await refresh();
-      toast.success("Source saved. Extracting statements…");
       runExtraction.mutate(source.id);
     },
     onError: () => toast.error("The source could not be saved. Please try again."),
@@ -204,8 +226,8 @@ function CapturePage() {
       const count = importable.length;
       setStaged([]);
       await refresh();
-      toast.success(`${count} ${count === 1 ? "source" : "sources"} saved.`);
       if (toExtract.length > 0) runQueue.mutate(toExtract);
+      else toast.success(`${count} ${count === 1 ? "source" : "sources"} saved as reference material.`);
     },
     onError: async () => {
       await refresh();
@@ -213,24 +235,86 @@ function CapturePage() {
     },
   });
 
-  const working = save.isPending || runExtraction.isPending || runQueue.isPending || importFiles.isPending;
+  // True even when the extraction was started before this page was left and reopened.
+  const extracting = useTaskRunning("extraction");
+  const working = save.isPending || extracting || importFiles.isPending;
   const perSource = new Map<string, number>();
   for (const o of objects) {
     if (o.source_id) perSource.set(o.source_id, (perSource.get(o.source_id) ?? 0) + 1);
   }
   const remaining = sources.filter((s) => !s.is_reference && !perSource.has(s.id));
 
-  return (
-    <div>
-      <ContextHeader breadcrumbs={["Private knowledge"]} title="Capture" description="Bring in files or paste text. Statements are pulled out as unverified items, each tied to the exact passage it came from. The original text is kept unchanged." />
+  const waiting = pendingReview(objects, relationships);
+  const added = handoff ? Math.max(0, objects.length - handoff.before) : 0;
+  const reviewLink = (
+    <Link to="/review" className={buttonVariants(handoff?.outcome === "done" ? {} : { variant: "outline" })}>
+      {waiting.total > 0 ? `Go to Review (${waiting.total} waiting)` : "Go to Review and run discovery"}
+    </Link>
+  );
 
-      <section className="mt-5 rounded-md border border-border bg-card p-4 sm:p-5">
-        <h2 className="text-xl font-medium">Import files</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+  return (
+    <div className="km-flow">
+      <ContextHeader breadcrumbs={["Private knowledge"]} title="Capture" description="Step 1 of the knowledge flow. Bring in files or paste text; statements are pulled out as unverified items with their exact source passages. Review is the next step." />
+
+      {importFiles.isPending ? (
+        <div role="status">
+          <Notice title={`Saving ${importable.length} ${importable.length === 1 ? "source" : "sources"}…`}>
+            Stay on this page until the files are saved; extraction starts straight after.
+          </Notice>
+        </div>
+      ) : progress || extracting ? (
+        <div role="status">
+          <Notice title={progress ? `Extraction is running: ${progress.done} of ${progress.total} sources done` : "Extraction is running…"}>
+            This can take a few minutes. {KEEP_TAB_OPEN} The next step appears here when it finishes.
+          </Notice>
+        </div>
+      ) : handoff ? (
+        <Notice
+          variant={handoff.outcome === "done" ? "info" : handoff.outcome === "partial" ? "warning" : "error"}
+          title={
+            handoff.outcome === "done"
+              ? "Extraction finished — next step: Review"
+              : handoff.outcome === "partial"
+                ? "Extraction stopped part-way"
+                : "Extraction did not work"
+          }
+          action={
+            <span className="flex flex-wrap items-center gap-(--ckm-space-2)">
+              {handoff.outcome !== "done" && handoff.retry ? (
+                <Button disabled={working} onClick={() => runExtraction.mutate(handoff.retry ?? "")}>
+                  Try again
+                </Button>
+              ) : handoff.outcome !== "done" && remaining.length > 0 ? (
+                <Button disabled={working} onClick={() => runQueue.mutate(remaining.map((s) => s.id))}>
+                  Extract remaining ({remaining.length})
+                </Button>
+              ) : null}
+              {handoff.outcome === "failed" ? null : reviewLink}
+              {added > 0 ? (
+                <Link to="/knowledge" className={buttonVariants({ variant: "outline" })}>
+                  See the {added} new items
+                </Link>
+              ) : null}
+            </span>
+          }
+        >
+          {handoff.text}{" "}
+          {handoff.outcome === "failed"
+            ? "Nothing was changed."
+            : waiting.total > 0
+              ? `${waiting.hypotheses} ${waiting.hypotheses === 1 ? "hypothesis" : "hypotheses"} and ${waiting.connections} candidate ${waiting.connections === 1 ? "connection" : "connections"} are waiting for your decision in Review.`
+              : "New items are unverified. Nothing is waiting for a decision yet: run discovery in Review to look for connections and explanations across them."}
+        </Notice>
+      ) : null}
+
+      <div className="grid gap-(--ckm-space-2)">
+      <CollapsiblePanel title="Import files" defaultOpen hint="A ZIP folder, or Word, PDF, Excel, CSV, Markdown and text files.">
+        <div className="grid gap-(--ckm-space-3) md:grid-cols-2 md:items-center">
+        <p className="text-sm text-muted-foreground">
           A ZIP folder, or Word, PDF, Excel, CSV, Markdown and text files. A source register in the
           folder fills in dates, scope, classification and source family.
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Label htmlFor="src-files" className="sr-only">
             Files to import
           </Label>
@@ -244,7 +328,8 @@ function CapturePage() {
             className="max-w-sm cursor-pointer"
             onChange={(e) => void stageFiles(Array.from(e.target.files ?? []))}
           />
-          {reading ? <span className="text-sm text-muted-foreground">Reading files…</span> : null}
+          {reading ? <span className="text-sm text-muted-foreground" role="status">Reading files…</span> : null}
+        </div>
         </div>
 
         {staged.length > 0 ? (
@@ -252,51 +337,16 @@ function CapturePage() {
             <p className="text-sm font-medium">
               {staged.length} files found · {importable.length} ready to import
             </p>
-            <ul className="mt-2 max-h-96 divide-y divide-border overflow-y-auto rounded-md border border-border">
-              {staged.map((f, i) => (
-                <li key={f.path} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-sm">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{f.title}</p>
-                    <p className="truncate text-xs text-muted-foreground">{f.path}</p>
-                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                      {f.error ? (
-                        <span className="text-negative">{f.error}</span>
-                      ) : f.duplicate ? (
-                        <span>Already imported — will be skipped</span>
-                      ) : (
-                        <>
-                          <Tag>{f.kind}</Tag>
-                          {f.date ? <span>{formatDay(f.date)}</span> : null}
-                          {f.entry?.classification ? (
-                            <Tag className={isRestricted(f.entry.classification) ? "border-negative text-negative" : ""}>
-                              {f.entry.classification}
-                            </Tag>
-                          ) : null}
-                          {f.entry?.family ? <span>{f.entry.family}</span> : null}
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  {f.error || f.duplicate ? null : (
-                    <label className="flex shrink-0 items-center gap-2 text-xs">
-                      <Checkbox
-                        checked={f.extract}
-                        onCheckedChange={(v) =>
-                          setStaged((list) => list.map((x, j) => (j === i ? { ...x, extract: v === true } : x)))
-                        }
-                      />
-                      Extract statements
-                    </label>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <StagedFiles
+              staged={staged}
+              onToggle={(index, value) => setStaged((list) => list.map((x, j) => (j === index ? { ...x, extract: value } : x)))}
+            />
             <p className="mt-2 text-xs text-muted-foreground">
               Unticked files are kept as reference material and are not treated as evidence.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button disabled={working || importable.length === 0} onClick={() => importFiles.mutate()}>
-                {importFiles.isPending ? "Saving…" : `Import ${importable.length} files`}
+                {importFiles.isPending ? "Saving…" : `Import ${importable.length} files and extract`}
               </Button>
               <Button variant="outline" disabled={importFiles.isPending} onClick={() => setStaged([])}>
                 Clear
@@ -304,118 +354,82 @@ function CapturePage() {
             </div>
           </div>
         ) : null}
+      </CollapsiblePanel>
 
-        {progress ? (
-          <p className="mt-4 text-sm" role="status">
-            Extracting statements: {progress.done} of {progress.total} sources done. This can take a
-            few minutes; keep this page open.
-          </p>
-        ) : null}
-      </section>
+      <p className="ckm-eyebrow text-center">or</p>
 
-      <form
-        className="mt-5 grid gap-4 rounded-md border border-border bg-card p-4 sm:p-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (title.trim() && content.trim()) save.mutate();
-        }}
-      >
-        <h2 className="text-xl font-medium">Paste text</h2>
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
-          <div className="grid gap-1.5">
-            <Label htmlFor="src-title">Source title</Label>
-            <Input id="src-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={160} />
+      <CollapsiblePanel title="Paste text" defaultOpen hint="Type or paste a note, transcript or email instead of choosing a file.">
+        <form
+          className="grid gap-4 md:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (title.trim() && content.trim()) save.mutate();
+          }}
+        >
+          <div className="grid content-start gap-4">
+            <div className="grid gap-1.5">
+              <Label htmlFor="src-title">Source title</Label>
+              <Input id="src-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={160} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="src-kind">Kind of source</Label>
+              <Select value={kind} onValueChange={setKind}>
+                <SelectTrigger id="src-kind">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {KINDS.map((k) => (
+                    <SelectItem key={k} value={k}>
+                      {k.charAt(0).toUpperCase() + k.slice(1)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Button type="submit" variant="outline" disabled={working || !title.trim() || !content.trim()}>
+                {save.isPending ? "Saving…" : extracting ? "Extracting…" : "Save and extract"}
+              </Button>
+            </div>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="src-kind">Kind of source</Label>
-            <Select value={kind} onValueChange={setKind}>
-              <SelectTrigger id="src-kind">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {KINDS.map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {k.charAt(0).toUpperCase() + k.slice(1)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="grid content-start gap-1.5">
+            <Label htmlFor="src-content">Text</Label>
+            <Textarea id="src-content" value={content} onChange={(e) => setContent(e.target.value)} rows={7} required maxLength={20000} />
+            <p className="text-xs text-muted-foreground">Up to 20,000 characters.</p>
           </div>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="src-content">Text</Label>
-          <Textarea
-            id="src-content"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            rows={8}
-            required
-            maxLength={20000}
-          />
-          <p className="text-xs text-muted-foreground">Up to 20,000 characters.</p>
-        </div>
-        <div>
-          <Button type="submit" disabled={working || !title.trim() || !content.trim()}>
-            {save.isPending ? "Saving…" : runExtraction.isPending ? "Extracting…" : "Save and extract"}
-          </Button>
-        </div>
-      </form>
-
-      <div className="mt-10 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-        <h2 className="text-2xl font-medium">
-          Sources <span className="font-mono text-base text-muted-foreground">{sources.length}</span>
-        </h2>
-        {remaining.length > 0 ? (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={working}
-            onClick={() => runQueue.mutate(remaining.map((s) => s.id))}
-          >
-            Extract remaining ({remaining.length})
-          </Button>
-        ) : null}
+        </form>
+      </CollapsiblePanel>
       </div>
-      {sources.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">No sources captured yet.</p>
-      ) : (
-        <ul className="mt-3 divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
-          {sources.map((s) => (
-            <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <p className="truncate font-medium">{s.title}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <Tag>{s.kind}</Tag>
-                  {s.is_reference ? <Tag>Reference</Tag> : null}
-                  {s.classification ? (
-                    <Tag className={isRestricted(s.classification) ? "border-negative text-negative" : ""}>
-                      {s.classification}
-                    </Tag>
-                  ) : null}
-                  <span>{s.document_date ? formatDay(s.document_date) : `Added ${formatWhen(s.created_at)}`}</span>
-                  {s.source_family ? <span>{s.source_family}</span> : null}
-                  {s.is_reference ? null : <span>{perSource.get(s.id) ?? 0} items extracted</span>}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <SourceDetails key={`${s.id}-${s.document_date}-${s.classification}-${s.source_family}-${s.reference_code}-${s.is_reference}`} source={s} />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={working}
-                  onClick={() => runExtraction.mutate(s.id)}
-                >
-                  {runExtraction.isPending && runExtraction.variables === s.id
-                    ? "Extracting…"
-                    : perSource.has(s.id)
-                      ? "Extract again"
-                      : "Extract"}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+
+      <CollapsiblePanel
+        title={`Sources · ${sources.length}`}
+        hint={
+          sources.length === 0
+            ? "No sources captured yet."
+            : remaining.length > 0
+              ? `${remaining.length} of ${sources.length} sources have not been extracted yet.`
+              : "Every source has been extracted. Open to change details or extract again."
+        }
+        actions={
+          remaining.length > 0 ? (
+            <Button variant="outline" size="sm" disabled={working} onClick={() => runQueue.mutate(remaining.map((s) => s.id))}>
+              Extract remaining ({remaining.length})
+            </Button>
+          ) : null
+        }
+      >
+        {sources.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No sources captured yet.</p>
+        ) : (
+          <SourceList
+            sources={sources}
+            perSource={perSource}
+            working={working}
+            extractingId={runExtraction.isPending ? (runExtraction.variables ?? null) : null}
+            onExtract={(sourceId) => runExtraction.mutate(sourceId)}
+          />
+        )}
+      </CollapsiblePanel>
     </div>
   );
 }

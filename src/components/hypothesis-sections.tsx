@@ -1,3 +1,4 @@
+import { KEEP_TAB_OPEN, longTask, useTaskRunning } from "@/components/background-tasks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -107,7 +108,9 @@ export function InvestigationSection({ object, investigations }: { object: Knowl
   const visible = completed.find((i) => i.id === shown) ?? latest;
   const lastFailed = investigations[0]?.status === "failed" ? investigations[0] : null;
 
+  const investigating = useTaskRunning("investigation", object.id);
   const run = useMutation({
+    ...longTask("investigation", "Investigation", `/knowledge/${object.id}`, "the hypothesis", { id: object.id, quiet: true }),
     mutationFn: (forceRefresh: boolean) =>
       investigate({ data: { hypothesisId: object.id, includeRestricted, forceRefresh } }),
     // A run can finish on the server even when its reply is lost, so always reload what was saved.
@@ -140,11 +143,11 @@ export function InvestigationSection({ object, investigations }: { object: Knowl
           each thing that would prove it wrong. It can take up to a minute and never changes the status.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => run.mutate(false)} disabled={run.isPending}>
-            {run.isPending ? "Investigating…" : latest ? "Investigate again" : "Investigate"}
+          <Button onClick={() => run.mutate(false)} disabled={investigating}>
+            {latest ? "Investigate again" : "Investigate"}
           </Button>
           {latest ? (
-            <Button variant="outline" onClick={() => run.mutate(true)} disabled={run.isPending}>
+            <Button variant="outline" onClick={() => run.mutate(true)} disabled={investigating}>
               Force a fresh run
             </Button>
           ) : null}
@@ -155,7 +158,15 @@ export function InvestigationSection({ object, investigations }: { object: Knowl
         <Label htmlFor="inv-restricted">Include restricted material</Label>
       </div>
 
-      {lastFailed ? (
+      {investigating ? (
+        <div role="status">
+          <Notice title="Investigation is running…">
+            Sorting the recorded items into evidence for and against and checking each thing that would prove this
+            wrong. This can take up to a minute. {KEEP_TAB_OPEN} The report appears here and the status does not change.
+          </Notice>
+        </div>
+      ) : null}
+      {lastFailed && !investigating ? (
         <Notice variant="warning" title={`Run ${lastFailed.run_number} did not finish`}>
           {lastFailed.error ?? "No report was produced."} The hypothesis is unchanged.
         </Notice>
