@@ -9,13 +9,28 @@ import { Notice, Panel, RelationshipChip } from "@/design-system/design-system--
 import { formatWhen, StatusBadge, Tag } from "@/components/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatDay, label, TYPE_LABELS, type ObjectType } from "@/lib/km";
-import { ANSWER_PARTS, APPLICABILITY_LABELS, readStoredAnswer, type AnswerItem, type AnswerStatement } from "@/lib/km-answer";
+import {
+  ANSWER_PARTS,
+  APPLICABILITY_LABELS,
+  readStoredAnswer,
+  type AnswerItem,
+  type AnswerStatement,
+} from "@/lib/km-answer";
 import { inquiryQuery, sendProposalsToReview } from "@/lib/km-data";
 
 export const Route = createFileRoute("/_authenticated/ask/$id")({
   errorComponent: LoadError,
   notFoundComponent: MissingPage,
-  head: () => ({ meta: [{ title: "Answer — Cognitive KM" }, { name: "description", content: "A generated answer traced to your recorded evidence." }, { property: "og:title", content: "Answer — Cognitive KM" }, { property: "og:description", content: "A generated answer traced to your recorded evidence." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({
+    meta: [
+      { title: "Answer — Cognitive KM" },
+      { name: "description", content: "A generated answer traced to your recorded evidence." },
+      { property: "og:title", content: "Answer — Cognitive KM" },
+      { property: "og:description", content: "A generated answer traced to your recorded evidence." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   loader: ({ context, params }) => context.queryClient.ensureQueryData(inquiryQuery(params.id)),
   component: AnswerPage,
 });
@@ -121,14 +136,22 @@ function AnswerPage() {
       {proposalCount === 0 ? (
         <Notice
           title="Next step: check the cited items"
-          action={<Link to="/ask" className={buttonVariants({ variant: "outline" })}>Ask another question</Link>}
+          action={
+            <Link to="/ask" className={buttonVariants({ variant: "outline" })}>
+              Ask another question
+            </Link>
+          }
         >
           This answer raised nothing new to decide. Open any cited item to see its source passage and connections.
         </Notice>
       ) : inquiry.proposals_sent_at ? (
         <Notice
           title="Next step: decide on the suggestions in Review"
-          action={<Link to="/review" className={buttonVariants()}>Go to Review</Link>}
+          action={
+            <Link to="/review" className={buttonVariants()}>
+              Go to Review
+            </Link>
+          }
         >
           {hypotheses.length} possible hypotheses and {connections.length} possible connections from this answer were
           sent on {formatWhen(inquiry.proposals_sent_at)}. They join your knowledge only once you decide there.
@@ -140,7 +163,7 @@ function AnswerPage() {
         </Notice>
       )}
 
-      {answer.summary ? <p className="max-w-3xl text-lg leading-snug">{answer.summary}</p> : null}
+      {answer.summary ? <p className="text-lg leading-snug">{answer.summary}</p> : null}
 
       <div className="flex flex-wrap items-center justify-between gap-(--ckm-space-2)">
         <h2 className="ckm-heading">The answer in {ANSWER_PARTS.length} parts</h2>
@@ -154,30 +177,30 @@ function AnswerPage() {
       </div>
 
       <div className="grid gap-(--ckm-space-3) md:grid-cols-2">
-      {ANSWER_PARTS.map((part, index) => {
-        const statements = answer.parts[part.key] ?? [];
-        return (
-          <CollapsiblePanel
-            key={part.key}
-            title={`${index + 1}. ${part.title} · ${statements.length}`}
-            open={openParts[part.key] ?? false}
-            onOpenChange={(open) => setOpenParts((parts) => ({ ...parts, [part.key]: open }))}
-            {...(openParts[part.key] ? { className: "md:col-span-2" } : {})}
-            hint={statements.length === 0 ? "Nothing in your knowledge speaks to this." : part.hint}
-          >
-            <p className="ckm-caption">{part.hint}</p>
-            {statements.length === 0 ? (
-              <p className="mt-3 text-sm text-muted-foreground">Nothing in your knowledge speaks to this.</p>
-            ) : (
-              <ul className="mt-3 grid gap-2">
-                {statements.map((s, i) => (
-                  <Statement key={`${part.key}-${i}`} statement={s} items={items} />
-                ))}
-              </ul>
-            )}
-          </CollapsiblePanel>
-        );
-      })}
+        {ANSWER_PARTS.map((part, index) => {
+          const statements = answer.parts[part.key] ?? [];
+          return (
+            <CollapsiblePanel
+              key={part.key}
+              title={`${index + 1}. ${part.title} · ${statements.length}`}
+              open={openParts[part.key] ?? false}
+              onOpenChange={(open) => setOpenParts((parts) => ({ ...parts, [part.key]: open }))}
+              {...(openParts[part.key] ? { className: "md:col-span-2" } : {})}
+              hint={statements.length === 0 ? "Nothing in your knowledge speaks to this." : part.hint}
+            >
+              <p className="ckm-caption">{part.hint}</p>
+              {statements.length === 0 ? (
+                <p className="mt-3 text-sm text-muted-foreground">Nothing in your knowledge speaks to this.</p>
+              ) : (
+                <ul className="mt-3 grid gap-2">
+                  {statements.map((s, i) => (
+                    <Statement key={`${part.key}-${i}`} statement={s} items={items} />
+                  ))}
+                </ul>
+              )}
+            </CollapsiblePanel>
+          );
+        })}
       </div>
 
       {proposalCount > 0 ? (
@@ -210,7 +233,9 @@ function AnswerPage() {
           </ul>
           <div className="mt-3">
             {inquiry.proposals_sent_at ? (
-              <Link to="/review" className={buttonVariants()}>Go to Review</Link>
+              <Link to="/review" className={buttonVariants()}>
+                Go to Review
+              </Link>
             ) : (
               sendButton
             )}

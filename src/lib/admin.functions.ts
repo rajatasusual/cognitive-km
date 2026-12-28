@@ -7,6 +7,7 @@ import {
   MEMBER_STATUSES,
   PAGE_SIZE,
   SUPER_USER_REQUIRED,
+  roleChangeRefusal,
   canAssignInTenant,
   canChangeTenantStatus,
   checkRecord,
@@ -535,6 +536,38 @@ export const saveRole = createServerFn({ method: "POST" })
         if (data.status !== "active") throw new Problem("The Super User role cannot be switched off.");
         for (const key of SUPER_USER_REQUIRED) if (!wanted.includes(key)) throw new Problem(`The Super User role must keep ${key}.`);
       }
+      const had = existing?.role_permissions.map((p) => p.permission_key) ?? [];
+      const remove = had.filter((k) => !wanted.includes(k));
+      const add = wanted.filter((k) => !had.includes(k));
+      // A role manager must not be able to widen their own powers.
+      const mine = must(await d.from("user_roles").select("role_id,tenant_id,status,roles(scope,status,role_permissions(permission_key))").eq("user_id", actor.id)) as {
+        role_id: string;
+        tenant_id: string | null;
+        status: string;
+        roles: { scope: string; status: string; role_permissions: { permission_key: string }[] } | null;
+      }[];
+      const refusal = roleChangeRefusal({
+        callerHoldsRole: !!existing && mine.some((m) => m.role_id === existing.id),
+        roleScope: scope,
+        added: add,
+        callerPlatformPermissions: mine
+          .filter((m) => m.status === "active" && m.tenant_id === null && m.roles?.scope === "platform" && m.roles.status === "active")
+          .flatMap((m) => m.roles?.role_permissions.map((p) => p.permission_key) ?? []),
+        reactivates: !!existing && existing.status !== "active" && data.status === "active",
+      });
+      if (refusal) {
+        await audit(actor, {
+          event_type: "role.change_refused",
+          action: "Tried to widen their own powers through a role",
+          target_type: "role",
+          target_id: existing?.id ?? "",
+          target_label: existing?.name ?? data.name,
+          outcome: "denied",
+          previous: existing ? { permissions: [...had].sort() } : null,
+          next: { permissions: [...wanted].sort() },
+        });
+        throw new Problem(refusal);
+      }
       let id = existing?.id ?? "";
       if (existing) {
         must(await d.from("roles").update({ name: data.name, description: data.description, status: data.status, updated_at: new Date().toISOString() }).eq("id", existing.id));
@@ -543,9 +576,6 @@ export const saveRole = createServerFn({ method: "POST" })
         const row = must(await d.from("roles").insert({ key, name: data.name, description: data.description, scope, status: data.status }).select("id").single()) as { id: string };
         id = row.id;
       }
-      const had = existing?.role_permissions.map((p) => p.permission_key) ?? [];
-      const remove = had.filter((k) => !wanted.includes(k));
-      const add = wanted.filter((k) => !had.includes(k));
       if (remove.length) must(await d.from("role_permissions").delete().eq("role_id", id).in("permission_key", remove));
       if (add.length) must(await d.from("role_permissions").insert(add.map((permission_key) => ({ role_id: id, permission_key }))));
       await audit(actor, {

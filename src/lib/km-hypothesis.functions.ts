@@ -18,7 +18,7 @@ import {
 import { describeLink } from "./km-graph";
 import { scopeDefinitionSchema } from "./km-governance";
 import { chooseSuggestions, evidenceNeighbourhood, investigationFingerprint } from "./km-investigation";
-import { describeItem, loadNetwork, visibleObjects } from "./km-read.server";
+import { describeItem, loadNetwork, NO_SERVER_KEY_MESSAGE, recordModelEvents, serverWriter, visibleObjects } from "./km-read.server";
 
 type Outcome = { ok: true } | { ok: false; error: string };
 
@@ -106,7 +106,10 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }): Promise<InvestigateResult> => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
+    // Reports are saved by the server only, so a person cannot write one by hand.
+    const writer = serverWriter();
+    if (!writer) return { ok: false, error: NO_SERVER_KEY_MESSAGE };
     const network = await loadNetwork(supabase);
     const hypothesis = network.objects.find((o) => o.id === data.hypothesisId && o.type === "hypothesis");
     if (!hypothesis) return { ok: false, error: "That hypothesis no longer exists." };
@@ -157,17 +160,18 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
 
     // A run left "running" by an interrupted request is closed as failed so it never blocks or misleads.
     const stale = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    const { error: staleError } = await supabase
+    const { error: staleError } = await writer
       .from("hypothesis_investigations")
       .update({ status: "failed", error: "The run was interrupted before it finished." })
+      .eq("user_id", userId)
       .eq("hypothesis_id", hypothesis.id)
       .eq("status", "running")
       .lt("created_at", stale);
     if (staleError) throw staleError;
 
-    const { data: run, error: runError } = await supabase
+    const { data: run, error: runError } = await writer
       .from("hypothesis_investigations")
-      .insert({ hypothesis_id: hypothesis.id, model: KM_MODEL, fingerprint, include_restricted: data.includeRestricted })
+      .insert({ user_id: userId, hypothesis_id: hypothesis.id, model: KM_MODEL, fingerprint, include_restricted: data.includeRestricted })
       .select("id,run_number")
       .single();
     if (runError) {
@@ -175,23 +179,25 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
       throw runError;
     }
     const log = async (event_type: string, note: string, actor: "user" | "model" = "model") => {
-      const { error } = await supabase.from("knowledge_events").insert({
-        event_type,
-        actor,
-        model: actor === "model" ? KM_MODEL : null,
-        object_id: hypothesis.id,
-        object_title: hypothesis.title,
-        resulting_state: hypothesis.epistemic_status,
-        note,
-      });
-      if (error) throw error;
+      await recordModelEvents(supabase, userId, [
+        {
+          event_type,
+          actor,
+          model: actor === "model" ? KM_MODEL : null,
+          object_id: hypothesis.id,
+          object_title: hypothesis.title,
+          resulting_state: hypothesis.epistemic_status,
+          note,
+        },
+      ]);
     };
     await log("investigation_started", `Run ${run.run_number}: ${byDate.length} items read`, "user");
 
     const fail = async (message: string) => {
-      const { error } = await supabase
+      const { error } = await writer
         .from("hypothesis_investigations")
         .update({ status: "failed", error: message })
+        .eq("user_id", userId)
         .eq("id", run.id);
       if (error) throw error;
       await log("investigation_failed", `Run ${run.run_number}`);
@@ -343,8 +349,9 @@ ${links || "none"}
 
     try {
       if (result.assessments.length > 0) {
-        const { error } = await supabase.from("hypothesis_investigation_evidence").insert(
+        const { error } = await writer.from("hypothesis_investigation_evidence").insert(
           result.assessments.map((a) => ({
+            user_id: userId,
             investigation_id: run.id,
             knowledge_object_id: a.item_id,
             stance: a.stance,
@@ -356,9 +363,10 @@ ${links || "none"}
         );
         if (error) throw error;
       }
-      const { error: doneError } = await supabase
+      const { error: doneError } = await writer
         .from("hypothesis_investigations")
         .update({ status: "completed", result })
+        .eq("user_id", userId)
         .eq("id", run.id);
       if (doneError) throw doneError;
     } catch (e) {
@@ -405,7 +413,6 @@ ${links || "none"}
       object_title: hypothesis.title,
       resulting_state: hypothesis.epistemic_status,
     }));
-    const { error: eventError } = await supabase.from("knowledge_events").insert(events);
-    if (eventError) throw eventError;
+    await recordModelEvents(supabase, userId, events);
     return { ok: true, id: run.id, reused: false, suggested: suggestions.length, held };
   });

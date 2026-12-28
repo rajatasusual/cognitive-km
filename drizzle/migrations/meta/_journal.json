@@ -78,6 +78,13 @@
       "when": 1798467579062,
       "tag": "0010_trustworthy_history",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798475431628,
+      "tag": "0011_model_records_server_only",
+      "breakpoints": true
     }
   ]
 }

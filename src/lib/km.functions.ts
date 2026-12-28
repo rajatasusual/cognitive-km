@@ -18,7 +18,7 @@ import { ANSWER_PARTS, APPLICABILITY, resolveStatements, stripItemNumbers, type 
 import { buildDiscoveryContext } from "./km-discovery";
 import { readScopeDefinition, scopeLines } from "./km-governance";
 import { describeLink, expandKnowledgeNeighborhood } from "./km-graph";
-import { describeItem, loadNetwork, visibleObjects } from "./km-read.server";
+import { describeItem, loadNetwork, recordModelEvents, visibleObjects } from "./km-read.server";
 
 type AiResult = { ok: true; summary: string } | { ok: false; error: string };
 
@@ -160,7 +160,9 @@ For a table of rows, treat each meaningful row as one item.`,
         .eq("id", source.id);
       if (dateError) throw dateError;
     }
-    const { error: eventError } = await supabase.from("knowledge_events").insert(
+    await recordModelEvents(
+      supabase,
+      context.userId,
       inserted.map((o) => ({
         event_type: "evidence_extracted",
         actor: "model",
@@ -171,7 +173,6 @@ For a table of rows, treat each meaningful row as one item.`,
         note: `From “${source.title}”`,
       })),
     );
-    if (eventError) throw eventError;
     return {
       ok: true,
       summary: `${inserted.length} items extracted from “${source.title}”.${recordedAsClaims ? ` ${recordedAsClaims} proposed ${recordedAsClaims === 1 ? "explanation was" : "explanations were"} recorded as ${recordedAsClaims === 1 ? "a claim" : "claims"}: the source gave no mechanism or nothing that would prove ${recordedAsClaims === 1 ? "it" : "them"} wrong.` : ""}`,
@@ -388,10 +389,7 @@ Everything you return is a candidate, not a conclusion. Return empty lists when 
         });
       }
     }
-    if (events.length > 0) {
-      const { error: eventError } = await supabase.from("knowledge_events").insert(events);
-      if (eventError) throw eventError;
-    }
+    await recordModelEvents(supabase, context.userId, events);
     const connectionCount = relRows.filter((r) => r.type !== "derived_from").length;
     return {
       ok: true,
@@ -686,14 +684,13 @@ Fill these parts:
         .select("id")
         .single();
       if (saveError) throw saveError;
-      const { error: eventError } = await supabase.from("knowledge_events").insert({
+      await recordModelEvents(supabase, context.userId, [{
         event_type: "question_answered",
         actor: "model",
         model: KM_MODEL,
         object_title: data.question.slice(0, 200),
         note: `${chosen.length} items read${excluded ? `, ${excluded} restricted left out` : ""}`,
-      });
-      if (eventError) throw eventError;
+      }]);
       return { ok: true, id: saved.id };
     } catch (e) {
       if (e && typeof e === "object" && "code" in e && "details" in e) throw e;

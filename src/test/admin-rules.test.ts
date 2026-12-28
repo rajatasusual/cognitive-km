@@ -174,3 +174,25 @@ describe("an invitation only stands while its sender may still give the role", (
     expect(invitationStands({ invitedBy: null, tenantId: null, role: member }, null)).toBe(false);
   });
 });
+
+describe("a role manager cannot widen their own powers", () => {
+  const base = { callerHoldsRole: false, roleScope: "platform", added: [] as string[], callerPlatformPermissions: ["role.manage.platform"], reactivates: false };
+  it("refuses adding permissions to a role the person holds", async () => {
+    const { roleChangeRefusal } = await import("@/lib/admin-rules");
+    expect(roleChangeRefusal({ ...base, callerHoldsRole: true, added: ["role.manage.platform"] })).toMatch(/hold yourself/);
+  });
+  it("refuses switching a held role back on", async () => {
+    const { roleChangeRefusal } = await import("@/lib/admin-rules");
+    expect(roleChangeRefusal({ ...base, callerHoldsRole: true, reactivates: true })).toMatch(/back on/);
+  });
+  it("refuses putting an unheld permission into a platform role", async () => {
+    const { roleChangeRefusal } = await import("@/lib/admin-rules");
+    expect(roleChangeRefusal({ ...base, added: ["tenant.manage.platform"] })).toMatch(/tenant\.manage\.platform/);
+  });
+  it("allows removing permissions from a held role, and configuring roles the person does not hold", async () => {
+    const { roleChangeRefusal } = await import("@/lib/admin-rules");
+    expect(roleChangeRefusal({ ...base, callerHoldsRole: true })).toBeNull();
+    expect(roleChangeRefusal({ ...base, added: ["role.manage.platform"] })).toBeNull();
+    expect(roleChangeRefusal({ ...base, roleScope: "tenant", added: ["user.manage.tenant"] })).toBeNull();
+  });
+});

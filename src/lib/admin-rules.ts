@@ -50,6 +50,33 @@ export function permissionFitsRole(permissionScope: string, roleScope: string): 
   return permissionScope === roleScope;
 }
 
+export interface RoleChange {
+  /** The person making the change holds this role themselves, in any organisation or on the platform. */
+  callerHoldsRole: boolean;
+  roleScope: string;
+  /** Permission keys the change would add to the role. */
+  added: readonly string[];
+  /** Platform permission keys the person already holds. */
+  callerPlatformPermissions: readonly string[];
+  /** The change would switch an inactive role back on. */
+  reactivates: boolean;
+}
+
+/**
+ * A person who manages roles must not be able to widen their own powers: they cannot add permissions to,
+ * or switch back on, a role they hold, and cannot put into a platform role a permission they lack.
+ * Returns the reason for refusing, or null when the change may go ahead.
+ */
+export function roleChangeRefusal(c: RoleChange): string | null {
+  if (c.callerHoldsRole && c.added.length > 0) return "You cannot add permissions to a role you hold yourself. Ask another Super User to make this change.";
+  if (c.callerHoldsRole && c.reactivates) return "You cannot switch a role you hold yourself back on. Ask another Super User to make this change.";
+  if (c.roleScope === "platform") {
+    const lacking = c.added.filter((k) => !c.callerPlatformPermissions.includes(k));
+    if (lacking.length > 0) return `You cannot grant platform permissions you do not hold yourself: ${lacking.join(", ")}.`;
+  }
+  return null;
+}
+
 /** Permissions the Super User role must keep, so the platform cannot be locked out of its own governance. */
 export const SUPER_USER_REQUIRED = ["role.view.platform", "role.manage.platform", "tenant.view.platform"] as const;
 
