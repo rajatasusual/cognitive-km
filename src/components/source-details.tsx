@@ -31,6 +31,7 @@ export function SourceDetails({ source }: { source: SourceSummary }) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(source.document_date ?? "");
   const [family, setFamily] = useState(source.source_family ?? "");
+  const [code, setCode] = useState(source.reference_code ?? "");
   const [scope, setScope] = useState(source.scope ?? "");
   const [classification, setClassification] = useState(source.classification ?? "none");
   const [owner, setOwner] = useState(source.owner ?? "");
@@ -44,6 +45,7 @@ export function SourceDetails({ source }: { source: SourceSummary }) {
       updateSource(source, {
         document_date: date || null,
         source_family: family.trim() || null,
+        reference_code: code.trim() || null,
         scope: scope.trim() || null,
         classification: classification === "none" ? null : classification,
         owner: owner.trim() || null,
@@ -108,13 +110,18 @@ export function SourceDetails({ source }: { source: SourceSummary }) {
               <Label htmlFor="sd-scope">Scope</Label>
               <Input id="sd-scope" value={scope} onChange={(e) => setScope(e.target.value)} maxLength={80} />
             </div>
-            <div className="grid gap-1.5 sm:col-span-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="sd-code">Reference code</Label>
+              <Input id="sd-code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} placeholder="SRC-010" />
+            </div>
+            <div className="grid gap-1.5">
               <Label htmlFor="sd-owner">Owner</Label>
               <Input id="sd-owner" value={owner} onChange={(e) => setOwner(e.target.value)} maxLength={120} />
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Sources in the same family share an origin and are counted as one voice. Restricted
+            Sources in the same family share an origin and are counted as one voice. Items in other
+            documents that name this source by its reference code are counted with it. Restricted
             sources are left out of answers unless you ask for them.
           </p>
           <label className="flex items-center gap-2 text-sm">

@@ -15,11 +15,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { canConfirmRelationship, CONTRADICTION_HINTS, CONTRADICTION_TYPES, label, ORIGIN_LABELS } from "@/lib/km";
+import { canConfirmRelationship, CONTRADICTION_HINTS, CONTRADICTION_TYPES, label, ORIGIN_LABELS, type HypothesisState } from "@/lib/km";
+import { readInvestigationResult } from "@/lib/km-evidence";
+import { transitionHypothesisState } from "@/lib/km-hypothesis.functions";
 import {
   objectsQuery,
+  recentInvestigationsQuery,
   relationshipsQuery,
-  setEpistemicStatus,
   updateRelationship,
   type ObjectSummary,
   type Relationship,
@@ -34,6 +36,7 @@ export const Route = createFileRoute("/_authenticated/review")({
     Promise.all([
       context.queryClient.ensureQueryData(objectsQuery),
       context.queryClient.ensureQueryData(relationshipsQuery),
+      context.queryClient.ensureQueryData(recentInvestigationsQuery),
     ]),
   component: ReviewPage,
 });
@@ -42,7 +45,9 @@ function ReviewPage() {
   const { data: objects } = useSuspenseQuery(objectsQuery);
   const { data: relationships } = useSuspenseQuery(relationshipsQuery);
   const queryClient = useQueryClient();
+  const { data: reports } = useSuspenseQuery(recentInvestigationsQuery);
   const discover = useServerFn(discoverKnowledge);
+  const transition = useServerFn(transitionHypothesisState);
 
   async function refresh() {
     await Promise.all([
@@ -63,9 +68,19 @@ function ReviewPage() {
   });
 
   const moveHypothesis = useMutation({
-    mutationFn: (v: { object: ObjectSummary; next: string }) =>
-      setEpistemicStatus(v.object, v.next, "From the review queue"),
-    onSuccess: refresh,
+    mutationFn: (v: { object: ObjectSummary; next: HypothesisState }) =>
+      transition({
+        data: {
+          hypothesisId: v.object.id,
+          expected: v.object.epistemic_status as HypothesisState,
+          targetState: v.next,
+          rationale: "From the review queue",
+        },
+      }),
+    onSuccess: async (result) => {
+      await refresh();
+      if (!result.ok) toast.error(`${result.error} Open the hypothesis to complete it.`);
+    },
     onError: () => toast.error("That change could not be saved."),
   });
 
@@ -78,6 +93,11 @@ function ReviewPage() {
 
   const byId = new Map(objects.map((o) => [o.id, o]));
   const proposed = objects.filter((o) => o.type === "hypothesis" && o.epistemic_status === "proposed");
+  // The newest finished report for each hypothesis that is still live and waiting for a decision.
+  const awaiting = reports
+    .filter((r, i, all) => all.findIndex((x) => x.hypothesis_id === r.hypothesis_id) === i)
+    .map((r) => ({ report: r, hypothesis: byId.get(r.hypothesis_id), result: readInvestigationResult(r.result) }))
+    .filter((x) => x.hypothesis && ["under_investigation", "reopened", "contested", "unresolved"].includes(x.hypothesis.epistemic_status));
   const candidates = relationships.filter(
     (r) =>
       r.status === "candidate" &&
@@ -95,14 +115,44 @@ function ReviewPage() {
         <div className="min-w-0">
           <h2 className="text-xl font-medium">Look for connections and hypotheses</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Reads your {Math.min(objects.length, 60)} most recent items and proposes links between them
-            and explanations that span them. This can take up to a minute.
+            Reads across all {objects.length} of your items, starting from live hypotheses and open questions and
+            keeping older material and every source in view, then proposes links and explanations. This can take
+            up to a minute.
           </p>
         </div>
         <Button onClick={() => runDiscovery.mutate()} disabled={runDiscovery.isPending || objects.length < 2}>
           {runDiscovery.isPending ? "Exploring…" : "Run discovery"}
         </Button>
       </section>
+
+      <h2 className="mt-10 text-2xl font-medium">
+        Investigated, awaiting your decision <span className="font-mono text-base text-muted-foreground">{awaiting.length}</span>
+      </h2>
+      {awaiting.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">No investigation report is waiting for a decision.</p>
+      ) : (
+        <ul className="mt-3 grid gap-3">
+          {awaiting.map(({ report, hypothesis, result }) => (
+            <li key={report.id} className="rounded-md border border-border bg-card p-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <StatusBadge status={hypothesis?.epistemic_status ?? "unknown"} />
+                {result ? <StatusBadge status={result.overall_assessment} /> : null}
+                <span className="text-xs text-muted-foreground">
+                  Run {report.run_number}
+                  {result ? ` · suggested: ${label(result.recommended_action).toLowerCase()}` : ""}
+                </span>
+              </div>
+              <Link
+                to="/knowledge/$id"
+                params={{ id: report.hypothesis_id }}
+                className="mt-2 block font-medium underline decoration-border underline-offset-4"
+              >
+                {hypothesis?.title ?? "A hypothesis"}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <h2 className="mt-10 text-2xl font-medium">
         Proposed hypotheses <span className="font-mono text-base text-muted-foreground">{proposed.length}</span>

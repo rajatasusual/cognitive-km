@@ -1,9 +1,16 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { EventList } from "@/components/event-list";
+import { canEditHypothesisTerms } from "@/lib/km-governance";
+import {
+  HypothesisDetailsDialog,
+  InvestigationSection,
+  ScopeSection,
+} from "@/components/hypothesis-sections";
+import { TransitionDialog } from "@/components/transition-dialog";
 import { formatWhen, StatusBadge, Tag } from "@/components/status-badge";
 import {
   AlertDialog,
@@ -27,11 +34,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  countIndependentOrigins,
   formatDay,
   GENERAL_STATES,
   isRestricted,
-  originKey,
   readStatementDetails,
   label,
   MEMORY_LABELS,
@@ -41,16 +46,22 @@ import {
   readHypothesisDetails,
   RELATIONSHIP_TYPES,
   TYPE_LABELS,
+  type HypothesisState,
   type ObjectType,
 } from "@/lib/km";
+import { confirmedSide } from "@/lib/km-confidence";
+import { hasTriggeredFalsifier, readInvestigationResult } from "@/lib/km-evidence";
 import {
   createRelationship,
   deleteObject,
+  investigationsQuery,
   objectEventsQuery,
   objectQuery,
   objectsQuery,
+  Refused,
   relationshipsQuery,
-  setEpistemicStatus,
+  scopeVersionsQuery,
+  setEvidenceStatus,
   setInstitutionalStatus,
   sourcesQuery,
 } from "@/lib/km-data";
@@ -107,6 +118,8 @@ function DetailPage() {
   const [relType, setRelType] = useState<string>("supports");
   const [relTarget, setRelTarget] = useState<string>("");
   const [relWhy, setRelWhy] = useState("");
+  const [deciding, setDeciding] = useState<HypothesisState | null>(null);
+  const [editing, setEditing] = useState(false);
 
   async function refresh() {
     await Promise.all([
@@ -118,9 +131,9 @@ function DetailPage() {
   const failed = () => toast.error("That change could not be saved.");
 
   const changeEvidence = useMutation({
-    mutationFn: (next: string) => setEpistemicStatus(object, next, ""),
+    mutationFn: (next: string) => setEvidenceStatus(object, next, ""),
     onSuccess: refresh,
-    onError: failed,
+    onError: (e) => (e instanceof Refused ? toast.error(e.message) : failed()),
   });
   const changeApproval = useMutation({
     mutationFn: (next: string) => setInstitutionalStatus(object, next),
@@ -176,18 +189,22 @@ function DetailPage() {
     o.occurred_on ?? sourceById.get(o.source_id ?? "")?.document_date ?? null;
 
   // Support is counted by origin: one source family, or a chain of repetition, is one voice.
-  const live = relationships.filter((r) => r.status !== "rejected");
-  const supporters = live
-    .filter((r) => r.type === "supports" && r.target_object_id === id)
-    .map((r) => byId.get(r.source_object_id))
-    .filter((o): o is NonNullable<typeof o> => !!o);
-  const independent = countIndependentOrigins(
-    supporters.map((o) => ({ id: o.id, origin: originKey(sourceById.get(o.source_id ?? ""), o.id) })),
-    live.filter((r) => r.type === "derived_from").map((r) => [r.source_object_id, r.target_object_id] as const),
-  );
-  const sameOrigin = supporters.filter(
-    (o) => originKey(sourceById.get(o.source_id ?? ""), o.id) === originKey(source, object.id),
-  ).length;
+  // Only connections a person has assessed or confirmed count; candidates wait in Review.
+  const support = confirmedSide(id, relationships, byId, sourceById, "support");
+  const opposition = confirmedSide(id, relationships, byId, sourceById, "oppose");
+  const candidateLinks = links.filter((r) => r.status === "candidate").length;
+
+  const investigations = useQuery({ ...investigationsQuery(id), enabled: isHypothesis });
+  const scopes = useQuery({ ...scopeVersionsQuery(id), enabled: isHypothesis });
+  const latestRun = (investigations.data ?? []).find((i) => i.status === "completed");
+  const latestResult = latestRun ? readInvestigationResult(latestRun.result) : null;
+  const facts = {
+    independentSupport: support.independent_origins,
+    triggeredFalsifier: hasTriggeredFalsifier(latestResult),
+    hasOpposingEvidence: opposition.item_ids.length > 0 || (latestResult?.opposing_evidence.item_ids.length ?? 0) > 0,
+    hasCompletedInvestigation: !!latestRun,
+    investigationId: latestRun?.id,
+  };
 
   const timeline = [object, ...links.map((r) => byId.get(r.source_object_id === id ? r.target_object_id : r.source_object_id))]
     .filter((o): o is NonNullable<typeof o> => !!o)
@@ -203,7 +220,12 @@ function DetailPage() {
       </Link>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <Tag>{TYPE_LABELS[object.type as ObjectType] ?? object.type}</Tag>
-        <Tag>{MEMORY_LABELS[memoryOf(object.type, object.epistemic_status)]} memory</Tag>
+        <Tag>
+          {(() => {
+            const memory = memoryOf(object.type, object.epistemic_status);
+            return memory ? `${MEMORY_LABELS[memory]} memory` : "Set aside";
+          })()}
+        </Tag>
         {source?.scope ? <Tag>{source.scope}</Tag> : null}
         {restricted ? (
           <Tag className="border-negative text-negative">{source?.classification ?? "Restricted"}</Tag>
@@ -323,6 +345,13 @@ function DetailPage() {
               </dd>
             </div>
           </dl>
+          {canEditHypothesisTerms(object.epistemic_status) ? (
+            <div className="mt-3">
+              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                Edit hypothesis details
+              </Button>
+            </div>
+          ) : null}
         </Section>
       ) : null}
 
@@ -333,15 +362,16 @@ function DetailPage() {
           <div className="mt-3">
             <StatusBadge status={object.epistemic_status} className="text-xs" />
           </div>
-          {supporters.length > 0 ? (
+          {support.item_ids.length > 0 || isHypothesis ? (
             <p className="mt-3 text-sm text-muted-foreground">
-              Supported by {supporters.length} {supporters.length === 1 ? "item" : "items"} from{" "}
+              Confirmed support: {support.item_ids.length} {support.item_ids.length === 1 ? "item" : "items"} from{" "}
               <span className="font-medium text-foreground">
-                {independent} independent {independent === 1 ? "origin" : "origins"}
+                {support.independent_origins} independent {support.independent_origins === 1 ? "origin" : "origins"}
               </span>
               .
-              {supporters.length > independent ? " Items repeated from the same origin are counted once." : ""}
-              {sameOrigin > 0 ? ` ${sameOrigin} share this item’s own origin and add no independent weight.` : ""}
+              {support.item_ids.length > support.independent_origins ? " Items repeated from the same origin are counted once." : ""}
+              {opposition.item_ids.length > 0 ? ` Confirmed opposition: ${opposition.item_ids.length}.` : ""}
+              {candidateLinks > 0 ? ` ${candidateLinks} suggested ${candidateLinks === 1 ? "connection does" : "connections do"} not count until assessed in Review.` : ""}
             </p>
           ) : null}
           {isHypothesis ? (
@@ -352,8 +382,7 @@ function DetailPage() {
                     key={s}
                     size="sm"
                     variant="outline"
-                    disabled={changeEvidence.isPending}
-                    onClick={() => changeEvidence.mutate(s)}
+                    onClick={() => setDeciding(s)}
                   >
                     Mark {label(s).toLowerCase()}
                   </Button>
@@ -406,6 +435,23 @@ function DetailPage() {
           </div>
         </section>
       </div>
+
+      {isHypothesis && (scopes.data ?? []).length > 0 ? (
+        <Section title="Scope">
+          <ScopeSection object={object} versions={scopes.data ?? []} />
+        </Section>
+      ) : null}
+
+      {isHypothesis ? (
+        <Section title="Investigation">
+          <InvestigationSection object={object} investigations={investigations.data ?? []} />
+        </Section>
+      ) : null}
+
+      {deciding ? (
+        <TransitionDialog hypothesis={object} target={deciding} facts={facts} onClose={() => setDeciding(null)} />
+      ) : null}
+      {editing ? <HypothesisDetailsDialog object={object} onClose={() => setEditing(false)} /> : null}
 
       <Section title="Connections">
         {links.length === 0 ? (

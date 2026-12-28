@@ -45,7 +45,7 @@ function KnowledgePage() {
   const counts = new Map<Memory, number>();
   for (const o of objects) {
     const m = memoryOf(o.type, o.epistemic_status);
-    counts.set(m, (counts.get(m) ?? 0) + 1);
+    if (m) counts.set(m, (counts.get(m) ?? 0) + 1);
   }
   const visible = objects.filter(
     (o) =>

@@ -43,6 +43,34 @@
       "when": 1798373454307,
       "tag": "0005_get_my_access",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798456603358,
+      "tag": "0006_hypothesis_investigations_and_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798456659168,
+      "tag": "0007_hypothesis_governance",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798459516921,
+      "tag": "0008_user_has_permission",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798459867860,
+      "tag": "0009_phase_1_5_gap_fixes",
+      "breakpoints": true
     }
   ]
 }

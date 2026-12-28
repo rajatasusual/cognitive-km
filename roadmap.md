@@ -37,3 +37,16 @@ Knowledge stays private per person for now; krajat4@gmail.com is the first Super
 - [x] Load the Cognitive KM theme and map existing presentation tokens
 - [x] Use the shared shell, buttons, status labels, search, panels and headers
 - [x] Check public entry, sign-in, knowledge search and dialog, core navigation, platform dashboard and directory, and phone menu
+
+## Phase 1.5, first release (approved plan, 28 Dec 2026)
+- [x] Written: checked status changes in the database, scope versions, investigation runs, whole-network discovery and weighted link traversal, item and Review screens
+- [x] Tests for the new rules (governance, scope, investigation, graph and discovery): 83 tests pass
+- [x] Checked in the running app with a temporary test account: status decisions and refusals, scope save and revision, two investigation runs, discovery, Ask with scope labels
+- [x] Scenarios A–D and F on the Northstar corpus: all pass; results in docs/phase-1-5-scenario-results.md
+- [x] Governance rules recorded in project rules and memory
+- [x] Collapse repetition that is recorded only as a named source (reference code on sources; used by the screen, the investigation and the database count)
+- [x] Limit the connections an investigation sends to Review (5 per run, 8 waiting per hypothesis)
+- [x] Enforce in the database that a settled hypothesis's wording, mechanism, assumptions and falsifiers cannot be edited
+- [x] Extracted and generated hypotheses must arrive with a mechanism and a falsifier; otherwise recorded as a claim
+- [ ] Match more corpus sources to the register (21 of 29 have no family or reference code) and resolve citations written in words
+- [ ] Not yet checked: a failed model call during an investigation, phone layout of the new screens

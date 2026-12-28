@@ -2,7 +2,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { notFound } from "@tanstack/react-router";
 
-import { canTransitionHypothesis } from "./km";
+import { hasTestableTerms } from "./km";
 import type { StoredAnswer } from "./km-answer";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
@@ -103,7 +103,7 @@ export const objectEventsQuery = (id: string) =>
   });
 
 const SOURCE_COLUMNS =
-  "id,title,kind,created_at,document_date,source_family,scope,classification,owner,file_name,notes,is_reference" as const;
+  "id,title,kind,created_at,document_date,source_family,reference_code,scope,classification,owner,file_name,notes,is_reference" as const;
 export type SourceSummary = Omit<Source, "content" | "user_id">;
 
 export const sourcesQuery = queryOptions({
@@ -154,28 +154,102 @@ export async function createObject(
   return data;
 }
 
-export async function setEpistemicStatus(
-  object: Pick<KnowledgeObject, "id" | "title" | "epistemic_status" | "type">,
+/** Shown to the person when the database refuses a change with a reason of its own. */
+export class Refused extends Error {}
+
+/**
+ * Changes the evidence status of an item that is not a hypothesis. The database makes the change
+ * and writes the history entry together; a hypothesis changes only through its checked steps.
+ */
+export async function setEvidenceStatus(
+  object: Pick<KnowledgeObject, "id" | "epistemic_status">,
   next: string,
   note: string,
 ): Promise<void> {
-  if (object.type === "hypothesis" && !canTransitionHypothesis(object.epistemic_status, next)) {
-    throw new Error("Invalid hypothesis state transition");
-  }
+  const { error } = await supabase.rpc("set_evidence_status", {
+    _id: object.id,
+    _expected: object.epistemic_status,
+    _target: next,
+    _note: note,
+  });
+  if (error?.code?.startsWith("KM")) throw new Refused(error.message);
+  if (error) throw error;
+}
+
+/** Records what a hypothesis proposes and what would prove it wrong. Its status is not touched. */
+export async function updateHypothesisDetails(
+  object: Pick<KnowledgeObject, "id" | "title" | "epistemic_status" | "details">,
+  patch: { mechanism: string; assumptions: string[]; falsifiers: string[] },
+): Promise<void> {
+  const current = object.details && typeof object.details === "object" && !Array.isArray(object.details) ? object.details : {};
   const { error } = await supabase
     .from("knowledge_objects")
-    .update({ epistemic_status: next, updated_at: new Date().toISOString() })
+    .update({ details: { ...current, ...patch }, updated_at: new Date().toISOString() })
     .eq("id", object.id);
+  // The database refuses to change the terms of a settled hypothesis and says why.
+  if (error?.code === "KM001") throw new Refused(error.message);
   if (error) throw error;
   await logEvent({
-    event_type: "evidence_status_changed",
+    event_type: "hypothesis_details_changed",
     object_id: object.id,
     object_title: object.title,
-    previous_state: object.epistemic_status,
-    resulting_state: next,
-    note,
+    resulting_state: object.epistemic_status,
   });
 }
+
+export type Investigation = Pick<
+  Tables<"hypothesis_investigations">,
+  "id" | "hypothesis_id" | "run_number" | "status" | "result" | "model" | "error" | "created_at" | "completed_at"
+>;
+const INVESTIGATION_COLUMNS = "id,hypothesis_id,run_number,status,result,model,error,created_at,completed_at" as const;
+
+export const investigationsQuery = (hypothesisId: string) =>
+  queryOptions({
+    queryKey: ["investigations", hypothesisId],
+    queryFn: async (): Promise<Investigation[]> => {
+      const { data, error } = await supabase
+        .from("hypothesis_investigations")
+        .select(INVESTIGATION_COLUMNS)
+        .eq("hypothesis_id", hypothesisId)
+        .order("run_number", { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return data;
+    },
+  });
+
+/** The most recent finished reports across all hypotheses, newest first. */
+export const recentInvestigationsQuery = queryOptions({
+  queryKey: ["investigations"],
+  queryFn: async (): Promise<Investigation[]> => {
+    const { data, error } = await supabase
+      .from("hypothesis_investigations")
+      .select(INVESTIGATION_COLUMNS)
+      .eq("status", "completed")
+      .order("completed_at", { ascending: false })
+      .order("id")
+      .limit(100);
+    if (error) throw error;
+    return data;
+  },
+});
+
+export type ScopeVersion = Tables<"knowledge_scope_definitions">;
+
+export const scopeVersionsQuery = (objectId: string) =>
+  queryOptions({
+    queryKey: ["scopes", objectId],
+    queryFn: async (): Promise<ScopeVersion[]> => {
+      const { data, error } = await supabase
+        .from("knowledge_scope_definitions")
+        .select("*")
+        .eq("knowledge_object_id", objectId)
+        .order("version", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return data;
+    },
+  });
 
 export async function setInstitutionalStatus(
   object: Pick<KnowledgeObject, "id" | "title" | "institutional_status">,
@@ -240,6 +314,7 @@ export async function createSource(
         TablesInsert<"sources">,
         | "document_date"
         | "source_family"
+        | "reference_code"
         | "scope"
         | "classification"
         | "owner"
@@ -259,7 +334,7 @@ export async function updateSource(
   source: Pick<Source, "id" | "title">,
   patch: Pick<
     TablesUpdate<"sources">,
-    "document_date" | "source_family" | "scope" | "classification" | "owner" | "is_reference"
+    "document_date" | "source_family" | "reference_code" | "scope" | "classification" | "owner" | "is_reference"
   >,
 ): Promise<void> {
   const { error } = await supabase.from("sources").update(patch).eq("id", source.id);
@@ -353,7 +428,8 @@ export async function sendProposalsToReview(
   const connections = rels.length;
 
   let hypotheses = 0;
-  for (const h of proposals.hypotheses) {
+  // Proposals saved before this rule may lack a mechanism or a falsifier; those are not sent.
+  for (const h of proposals.hypotheses.filter((x) => hasTestableTerms(x))) {
     const { data: created, error } = await supabase
       .from("knowledge_objects")
       .insert({

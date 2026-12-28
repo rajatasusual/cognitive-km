@@ -101,8 +101,18 @@ const ACTIVE_HYPOTHESIS_STATES: readonly string[] = [
   "reopened",
 ];
 
-/** Memory categories are views over the one knowledge network, not separate stores. */
-export function memoryOf(type: string, epistemicStatus: string): Memory {
+/** Rejected and archived hypotheses are set aside: kept for history, never offered as live or settled knowledge. */
+export const SET_ASIDE_HYPOTHESIS_STATES: readonly string[] = ["rejected", "archived"];
+
+export function isSetAside(type: string, epistemicStatus: string): boolean {
+  return type === "hypothesis" && SET_ASIDE_HYPOTHESIS_STATES.includes(epistemicStatus);
+}
+
+/**
+ * Memory categories are views over the one knowledge network, not separate stores.
+ * Returns null for an item that is set aside and belongs to no memory view.
+ */
+export function memoryOf(type: string, epistemicStatus: string): Memory | null {
   switch (type) {
     case "episode":
     case "decision":
@@ -114,6 +124,7 @@ export function memoryOf(type: string, epistemicStatus: string): Memory {
     case "question":
       return "working";
     case "hypothesis":
+      if (isSetAside(type, epistemicStatus)) return null;
       return ACTIVE_HYPOTHESIS_STATES.includes(epistemicStatus) ? "working" : "semantic";
     default:
       return "semantic";
@@ -133,6 +144,19 @@ export const RELATIONSHIP_TYPES = [
   "relates_to",
 ] as const;
 export type RelationshipType = (typeof RELATIONSHIP_TYPES)[number];
+
+/** Initial engineering parameters for how far each kind of link carries context. Not evidence-quality scores. */
+export const RELATIONSHIP_WEIGHTS: Record<RelationshipType, number> = {
+  contradicts: 1.0,
+  explains: 0.95,
+  supports: 0.9,
+  qualifies: 0.85,
+  relates_to: 0.45,
+  derived_from: 0.1,
+};
+
+/** A link counts as evidence only after a person has assessed or confirmed it. */
+export const CONFIRMED_RELATIONSHIP_STATES: readonly string[] = ["assessed", "supported"];
 
 export const RELATIONSHIP_STATES = [
   "candidate",
@@ -167,6 +191,24 @@ const LABELS: Record<string, string> = {
   under_investigation: "Under investigation",
   accepted_within_scope: "Accepted within scope",
   not_reviewed: "Not reviewed",
+  hypothesis_transitioned: "Status decided",
+  policy_exception_recorded: "Evidence rule overridden",
+  scope_defined: "Scope recorded",
+  scope_revised: "Scope revised",
+  investigation_started: "Investigation started",
+  investigation_completed: "Investigation completed",
+  investigation_failed: "Investigation failed",
+  falsifier_assessed: "Falsifier assessed",
+  hypothesis_details_changed: "Hypothesis details changed",
+  not_tested: "Not tested",
+  evidence_found: "Evidence found",
+  not_triggered: "Not triggered",
+  insufficient_evidence: "Insufficient evidence",
+  continue_investigation: "Continue investigating",
+  consider_supported: "Consider marking supported",
+  consider_contested: "Consider marking contested",
+  consider_rejected: "Consider rejecting",
+  revise_hypothesis: "Revise the hypothesis",
   derived_from: "is derived from",
   relates_to: "relates to",
   supports: "supports",
@@ -203,6 +245,9 @@ export function toneOf(status: string): Tone {
     case "on_hold":
     case "pending":
       return "warning";
+    case "triggered":
+    case "challenging":
+    case "challenged":
     case "denied":
     case "failed":
     case "deactivated":
@@ -218,6 +263,15 @@ export function toneOf(status: string): Tone {
     case "rejected":
     case "declined":
       return "negative";
+    case "mixed":
+    case "inconclusive":
+    case "evidence_found":
+      return "warning";
+    case "supporting":
+    case "not_triggered":
+    case "completed":
+      return "positive";
+    case "running":
     case "under_investigation":
     case "reopened":
     case "assessed":
@@ -242,6 +296,20 @@ export function readHypothesisDetails(details: unknown): HypothesisDetails {
     assumptions: list(d["assumptions"]),
     falsifiers: list(d["falsifiers"]),
   };
+}
+
+/** A hypothesis can be tested only when it says how it works and what would prove it wrong. */
+export function hasTestableTerms(details: unknown): boolean {
+  const d = readHypothesisDetails(details);
+  return d.mechanism.trim().length > 0 && d.falsifiers.some((f) => f.trim().length > 0);
+}
+
+/**
+ * A proposed explanation found in a source is recorded as a hypothesis only when it arrives with a
+ * mechanism and something that would prove it wrong; otherwise it is kept as a claim someone made.
+ */
+export function extractedItemType(type: string, details: unknown): string {
+  return type === "hypothesis" && !hasTestableTerms(details) ? "claim" : type;
 }
 
 export function linesToList(text: string): string[] {
@@ -315,22 +383,78 @@ export function withoutRestricted<T>(
   return { kept, excluded: items.length - kept.length };
 }
 
+export interface OriginSource {
+  id: string;
+  source_family: string | null;
+  /** The identifier other documents use to name this source, such as its source register id. */
+  reference_code?: string | null | undefined;
+}
+
 /** Documents in one source family share an origin and speak with one voice. */
-export function originKey(
-  source: { id: string; source_family: string | null } | null | undefined,
-  itemId: string,
-): string {
+export function originKey(source: OriginSource | null | undefined, itemId: string): string {
   if (!source) return `item:${itemId}`;
   const family = (source.source_family ?? "").trim().toLowerCase();
   return family ? `family:${family}` : `source:${source.id}`;
 }
 
+/** The sources an item says it repeats: one entry per name, lower-cased, as the item recorded them. */
+export function citedReferences(cites: string): string[] {
+  return [
+    ...new Set(
+      cites
+        .toLowerCase()
+        .split(/[;,\n]/)
+        .map((part) => part.replace(/^[ .\t\r\n]+|[ .\t\r\n]+$/g, ""))
+        .filter((part) => part.length > 0),
+    ),
+  ];
+}
+
+/** A short identifier such as "SRC-010" or "ADR-017", as opposed to a description in words. */
+const REFERENCE_CODE = /^[a-z]{1,12}[- ]?[0-9]{1,6}[a-z]?$/;
+
+export type ReferenceIndex = ReadonlyMap<string, readonly OriginSource[]>;
+
+/** The person's sources by reference code, for resolving what an item says it repeats. */
+export function referenceIndex(sources: Iterable<OriginSource>): ReferenceIndex {
+  const index = new Map<string, OriginSource[]>();
+  for (const source of sources) {
+    const code = (source.reference_code ?? "").trim().toLowerCase();
+    if (!code) continue;
+    index.set(code, [...(index.get(code) ?? []), source]);
+  }
+  return index;
+}
+
+/**
+ * The origins an item speaks for. An item that names the source it repeats takes that source's
+ * origin instead of its own document's: a named source the person holds gives its family or itself,
+ * and an identifier nobody holds is an origin of its own, shared by everything that repeats it.
+ * A description in words that matches no source changes nothing. The database function
+ * independent_origin_count applies the same rule.
+ */
+export function originKeys(
+  source: OriginSource | null | undefined,
+  itemId: string,
+  details: unknown,
+  index: ReferenceIndex,
+): string[] {
+  const keys = new Set<string>();
+  for (const ref of citedReferences(readStatementDetails(details).cites)) {
+    const named = index.get(ref);
+    if (named) for (const s of named) keys.add(originKey(s, itemId));
+    else if (REFERENCE_CODE.test(ref)) keys.add(`cited:${ref}`);
+  }
+  return keys.size > 0 ? [...keys].sort() : [originKey(source, itemId)];
+}
+
 /**
  * Counts independent origins among supporting items. Items from the same source family,
- * or joined by an "is derived from" link, are one origin however many documents repeat them.
+ * repeating the same named source, or joined by an "is derived from" link, are one origin
+ * however many documents repeat them. An item repeating several sources joins them into one.
  */
 export function countIndependentOrigins(
-  supporters: readonly { id: string; origin: string }[],
+  supporters: readonly { id: string; origin: string | readonly string[] }[],
   derivedLinks: readonly (readonly [string, string])[] = [],
 ): number {
   const parent = new Map<string, string>();
@@ -341,14 +465,25 @@ export function countIndependentOrigins(
     parent.set(k, root);
     return root;
   };
-  const originOf = new Map(supporters.map((s) => [s.id, s.origin]));
-  for (const s of supporters) parent.set(s.origin, s.origin);
+  const keysOf = (s: { origin: string | readonly string[] }): readonly string[] =>
+    typeof s.origin === "string" ? [s.origin] : s.origin;
+  const firstKey = new Map<string, string>();
+  for (const s of supporters) {
+    const [first, ...rest] = keysOf(s);
+    if (first === undefined) continue;
+    firstKey.set(s.id, first);
+    if (!parent.has(first)) parent.set(first, first);
+    for (const k of rest) {
+      if (!parent.has(k)) parent.set(k, k);
+      parent.set(find(k), find(first));
+    }
+  }
   for (const [a, b] of derivedLinks) {
-    const oa = originOf.get(a);
-    const ob = originOf.get(b);
+    const oa = firstKey.get(a);
+    const ob = firstKey.get(b);
     if (oa && ob) parent.set(find(oa), find(ob));
   }
-  return new Set(supporters.map((s) => find(s.origin))).size;
+  return new Set([...firstKey.values()].map((k) => find(k))).size;
 }
 
 /** Accepts only a real calendar date written as YYYY-MM-DD. */

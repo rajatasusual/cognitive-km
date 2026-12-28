@@ -3,10 +3,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { LoadError, MissingPage } from "@/components/route-feedback";
-import { formatWhen, Tag } from "@/components/status-badge";
+import { formatWhen, StatusBadge, Tag } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { formatDay, label, TYPE_LABELS, type ObjectType } from "@/lib/km";
-import { ANSWER_PARTS, readStoredAnswer, type AnswerItem, type AnswerStatement } from "@/lib/km-answer";
+import { ANSWER_PARTS, APPLICABILITY_LABELS, readStoredAnswer, type AnswerItem, type AnswerStatement } from "@/lib/km-answer";
 import { inquiryQuery, sendProposalsToReview } from "@/lib/km-data";
 
 export const Route = createFileRoute("/_authenticated/ask/$id")({
@@ -28,7 +28,12 @@ function Statement({ statement, items }: { statement: AnswerStatement; items: Ma
   }
   return (
     <li className="rounded-md border border-border bg-card px-4 py-3 text-sm">
-      {statement.label ? <Tag className="border-primary text-primary">{statement.label}</Tag> : null}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {statement.label ? <Tag>{statement.label}</Tag> : null}
+        {APPLICABILITY_LABELS[statement.applicability] ? (
+          <StatusBadge status="pending" label={APPLICABILITY_LABELS[statement.applicability]} />
+        ) : null}
+      </div>
       <p className="mt-1.5 leading-relaxed">{statement.text}</p>
       <ul className="mt-2 grid gap-1">
         {statement.item_ids.map((id) => {

@@ -9,6 +9,8 @@ export interface ParsedFile {
 }
 
 export interface RegisterEntry {
+  /** The register's own identifier for the source, such as "SRC-010"; empty when it has none. */
+  reference: string;
   name: string;
   family: string;
   date: string | null;
@@ -157,6 +159,7 @@ export function parseSourceRegister(text: string): RegisterEntry[] | null {
   if (nameCol < 0 || familyCol < 0) return null;
   const at = (row: string[], i: number) => (i < 0 ? "" : (row[i] ?? "").trim());
   return rows.slice(1).map((r) => ({
+    reference: at(r, col("source_id")),
     name: at(r, nameCol),
     family: at(r, familyCol),
     date: validIsoDate(at(r, col("created_date"))),

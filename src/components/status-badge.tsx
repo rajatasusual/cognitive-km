@@ -5,7 +5,8 @@ const TONES: Record<Tone, "neutral" | "verified" | "review" | "disputed" | "info
   neutral: "neutral", positive: "verified", warning: "review", negative: "disputed", info: "info",
 };
 const STATES = new Set(["verified", "inferred", "proposed", "disputed", "superseded", "unknown"]);
-export function StatusBadge({ status }: { status: string; className?: string }) {
+export function StatusBadge({ status, label: text }: { status: string; className?: string; label?: string | undefined }) {
+  if (text) return <CognitiveTag variant={TONES[toneOf(status)]}>{text}</CognitiveTag>;
   if (STATES.has(status)) return <StatusTag status={status as "verified" | "inferred" | "proposed" | "disputed" | "superseded" | "unknown"} />;
   return <CognitiveTag variant={TONES[toneOf(status)]}>{label(status)}</CognitiveTag>;
 }

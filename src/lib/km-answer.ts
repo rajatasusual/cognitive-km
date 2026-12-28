@@ -13,11 +13,21 @@ export const ANSWER_PARTS = [
 ] as const;
 export type AnswerPartKey = (typeof ANSWER_PARTS)[number]["key"];
 
+/** Whether a statement holds in the context asked about, or only within some other recorded scope. */
+export const APPLICABILITY = ["direct", "different_scope", "unvalidated_transfer", "contradicted_here", "not_scoped"] as const;
+export const APPLICABILITY_LABELS: Record<string, string> = {
+  different_scope: "Accepted in a different scope",
+  unvalidated_transfer: "May transfer, not validated here",
+  contradicted_here: "Contradicted in this context",
+};
+
 const statement = z.object({
   text: z.string(),
   label: z.string().catch(""),
   item_ids: z.array(z.string()).catch([]),
   unsupported: z.boolean().catch(false),
+  /** How far the statement applies to the context the question asked about. Empty on older answers. */
+  applicability: z.string().catch(""),
 });
 export type AnswerStatement = z.infer<typeof statement>;
 
@@ -84,13 +94,20 @@ export function stripItemNumbers(text: string): string {
  * never shown as a finding.
  */
 export function resolveStatements(
-  raw: readonly { text: string; label: string; items: readonly number[] }[],
+  raw: readonly { text: string; label: string; items: readonly number[]; applies?: string }[],
   idOf: (n: number) => string | undefined,
 ): AnswerStatement[] {
   return raw
     .filter((s) => s.text.trim().length > 0)
     .map((s) => {
       const ids = [...new Set(s.items.map(idOf).filter((id): id is string => typeof id === "string"))];
-      return { text: stripItemNumbers(s.text), label: s.label.trim(), item_ids: ids, unsupported: ids.length === 0 };
+      return {
+        text: stripItemNumbers(s.text),
+        label: s.label.trim(),
+        item_ids: ids,
+        unsupported: ids.length === 0,
+        // A statement with nothing behind it makes no claim about where it applies.
+        applicability: ids.length === 0 ? "" : (s.applies ?? ""),
+      };
     });
 }

@@ -190,6 +190,7 @@ function CapturePage() {
           is_reference: !f.extract,
           document_date: f.date,
           source_family: f.entry?.family || null,
+          reference_code: f.entry?.reference || null,
           scope: f.entry?.scope || null,
           classification: f.entry?.classification || null,
           owner: f.entry?.owner || null,
@@ -397,7 +398,7 @@ function CapturePage() {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <SourceDetails key={`${s.id}-${s.document_date}-${s.classification}-${s.source_family}-${s.is_reference}`} source={s} />
+                <SourceDetails key={`${s.id}-${s.document_date}-${s.classification}-${s.source_family}-${s.reference_code}-${s.is_reference}`} source={s} />
                 <Button
                   variant="outline"
                   size="sm"

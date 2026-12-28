@@ -44,3 +44,5 @@ use the editor.
 - What a signed-in person may reach is read from the database function `get_my_access()` through their own session (`loadAccess`); the privileged client is optional there and required everywhere else in administration, where `db()` fails with a clear message when `SUPABASE_SERVICE_ROLE_KEY` is absent. Why: a local copy has no private server key and must still load the signed-in app.
 
 - The attached Cognitive KM library owns presentation tokens and reusable component skins; import its full theme after utility setup and use app-owned adapters only for legacy APIs and layout. Why: library updates must remain safe without changing application behaviour or vendor files.
+- Origin counting lives in `originKeys` (`km.ts`) and the database function `independent_origin_count`; change both together. Why: screen and status gate must agree.
+- Evidence status changes only through the database functions `transition_hypothesis`, `set_evidence_status` and `revise_scope`; `km-governance.ts` mirrors their rules. Why: the lifecycle must hold against direct requests.

@@ -241,6 +241,115 @@ export type Database = {
           },
         ]
       }
+      hypothesis_investigation_evidence: {
+        Row: {
+          created_at: string
+          falsifier_index: number | null
+          id: string
+          investigation_id: string
+          knowledge_object_id: string
+          origin_key: string
+          rationale: string
+          relevance: string
+          stance: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          falsifier_index?: number | null
+          id?: string
+          investigation_id: string
+          knowledge_object_id: string
+          origin_key?: string
+          rationale?: string
+          relevance: string
+          stance: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          falsifier_index?: number | null
+          id?: string
+          investigation_id?: string
+          knowledge_object_id?: string
+          origin_key?: string
+          rationale?: string
+          relevance?: string
+          stance?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hypothesis_investigation_evidence_investigation_id_fkey"
+            columns: ["investigation_id"]
+            isOneToOne: false
+            referencedRelation: "hypothesis_investigations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hypothesis_investigation_evidence_knowledge_object_id_fkey"
+            columns: ["knowledge_object_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_objects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hypothesis_investigations: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          error: string | null
+          fingerprint: string
+          hypothesis_id: string
+          id: string
+          include_restricted: boolean
+          model: string | null
+          result: Json | null
+          run_number: number
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          fingerprint?: string
+          hypothesis_id: string
+          id?: string
+          include_restricted?: boolean
+          model?: string | null
+          result?: Json | null
+          run_number?: number
+          status?: string
+          user_id?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          fingerprint?: string
+          hypothesis_id?: string
+          id?: string
+          include_restricted?: boolean
+          model?: string | null
+          result?: Json | null
+          run_number?: number
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hypothesis_investigations_hypothesis_id_fkey"
+            columns: ["hypothesis_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_objects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inquiries: {
         Row: {
           answer: NonNullable<Json>
@@ -438,6 +547,51 @@ export type Database = {
             columns: ["source_id"]
             isOneToOne: false
             referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      knowledge_scope_definitions: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          knowledge_object_id: string
+          rationale: string
+          scope_definition: NonNullable<Json>
+          superseded_at: string | null
+          user_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          knowledge_object_id: string
+          rationale?: string
+          scope_definition: NonNullable<Json>
+          superseded_at?: string | null
+          user_id: string
+          version: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          knowledge_object_id?: string
+          rationale?: string
+          scope_definition?: NonNullable<Json>
+          superseded_at?: string | null
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_scope_definitions_knowledge_object_id_fkey"
+            columns: ["knowledge_object_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_objects"
             referencedColumns: ["id"]
           },
         ]
@@ -764,6 +918,7 @@ export type Database = {
           kind: string
           notes: string
           owner: string | null
+          reference_code: string | null
           scope: string | null
           source_family: string | null
           title: string
@@ -781,6 +936,7 @@ export type Database = {
           kind?: string
           notes?: string
           owner?: string | null
+          reference_code?: string | null
           scope?: string | null
           source_family?: string | null
           title: string
@@ -797,6 +953,7 @@ export type Database = {
           kind?: string
           notes?: string
           owner?: string | null
+          reference_code?: string | null
           scope?: string | null
           source_family?: string | null
           title?: string
@@ -1082,6 +1239,39 @@ export type Database = {
       get_my_access: { Args: Record<PropertyKey, never>; Returns: Json }
       has_permission: {
         Args: { _perm: string; _tenant?: string }
+        Returns: boolean
+      }
+      independent_origin_count: {
+        Args: { _hypothesis: string; _side: string }
+        Returns: number
+      }
+      revise_scope: {
+        Args: { _id: string; _rationale: string; _scope: Json }
+        Returns: Json
+      }
+      set_evidence_status: {
+        Args: {
+          _expected: string
+          _id: string
+          _note?: string
+          _target: string
+        }
+        Returns: Json
+      }
+      transition_hypothesis: {
+        Args: {
+          _exception?: string
+          _expected: string
+          _id: string
+          _investigation?: string
+          _rationale?: string
+          _scope?: Json
+          _target: string
+        }
+        Returns: Json
+      }
+      user_has_permission: {
+        Args: { _perm: string; _tenant?: string; _user: string }
         Returns: boolean
       }
     }
