@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { CollapsiblePanel } from "@/components/collapsible-panel";
-import { Notice, Panel, Tag } from "@/design-system/design-system---cognitive-km-83294a";
+import { Notice, Panel, Tag } from "@/design-system/";
 
 export const CYCLE_STEPS = [
   {

@@ -1,7 +1,7 @@
 /* Existing utility consumers use aliases; the attached library owns all values. */
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
-@import "./design-system/design-system---cognitive-km-83294a/design-system/styles/theme.css";
+@import "./design-system//design-system/styles/theme.css";
 @source "../src";
 @custom-variant dark (&:is([data-ckm-theme="dark"] *));
 

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { CollapsiblePanel } from "@/components/collapsible-panel";
 import { LoadError, MissingPage } from "@/components/route-feedback";
-import { Notice, Panel, RelationshipChip } from "@/design-system/design-system---cognitive-km-83294a";
+import { Notice, Panel, RelationshipChip } from "@/design-system/";
 import { formatWhen, StatusBadge, Tag } from "@/components/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatDay, label, TYPE_LABELS, type ObjectType } from "@/lib/km";

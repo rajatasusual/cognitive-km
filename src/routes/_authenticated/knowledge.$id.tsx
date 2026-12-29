@@ -21,7 +21,7 @@ import {
 } from "@/components/hypothesis-sections";
 import { TransitionDialog } from "@/components/transition-dialog";
 import { formatWhen, knowledgeStatus, StatusBadge, Tag } from "@/components/status-badge";
-import { EvidencePanel, KnowledgeTimeline, Notice, RelationshipExplorer } from "@/design-system/design-system---cognitive-km-83294a";
+import { EvidencePanel, KnowledgeTimeline, Notice, RelationshipExplorer } from "@/design-system/";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -482,7 +482,7 @@ function DetailPage() {
               <li key={t.id} className="relative pb-4 text-sm last:pb-0">
                 <span
                   aria-hidden="true"
-                  className={`absolute top-1.5 -left-[1.4rem] size-2.5 rounded-full ${t.id === id ? "bg-primary" : "bg-border"}`}
+                  className={`absolute top-1.5 left-[-1.4rem] size-2.5 rounded-full ${t.id === id ? "bg-primary" : "bg-border"}`}
                 />
                 <p className="font-mono text-xs text-muted-foreground">
                   {formatDay(date)} · {TYPE_LABELS[t.type as ObjectType] ?? t.type}

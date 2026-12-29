@@ -1,4 +1,4 @@
-import { ContextHeader, EmptyState, FilterPill, KnowledgeTimeline } from "@/design-system/design-system---cognitive-km-83294a";
+import { ContextHeader, EmptyState, FilterPill, KnowledgeTimeline } from "@/design-system/";
 import { LoadError, MissingPage } from "@/components/route-feedback";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";

@@ -1,5 +1,5 @@
 import { label, toneOf, type Tone } from "@/lib/km";
-import { StatusTag, Tag as CognitiveTag } from "@/design-system/design-system---cognitive-km-83294a";
+import { StatusTag, Tag as CognitiveTag } from "@/design-system/";
 
 const TONES: Record<Tone, "neutral" | "verified" | "review" | "disputed" | "info"> = {
   neutral: "neutral", positive: "verified", warning: "review", negative: "disputed", info: "info",

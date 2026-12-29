@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { KnowledgeCycleGuide } from "@/components/knowledge-cycle";
-import { ContextHeader } from "@/design-system/design-system---cognitive-km-83294a";
+import { ContextHeader } from "@/design-system/";
 
 const DESCRIPTION = "A plain-language guide to Capture, Review, Knowledge, Ask and History, including ingestion, discovery, investigation and knowledge states.";
 

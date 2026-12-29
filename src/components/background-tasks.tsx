@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Notice } from "@/design-system/design-system---cognitive-km-83294a";
+import { Notice } from "@/design-system/";
 
 /** Shown wherever a long task is running, so the wording about leaving the page is the same everywhere. */
 export const KEEP_TAB_OPEN =

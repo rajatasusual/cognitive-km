@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { KEEP_TAB_OPEN, longTask } from "@/components/background-tasks";
-import { Notice } from "@/design-system/design-system---cognitive-km-83294a";
+import { Notice } from "@/design-system/";
 import { activeInvestigationsQuery } from "@/lib/km-data";
 import { investigateHypothesis } from "@/lib/km-hypothesis.functions";
 

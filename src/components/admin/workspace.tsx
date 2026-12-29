@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 
-import { ContextHeader, Panel, Tag } from "@/design-system/design-system---cognitive-km-83294a";
+import { ContextHeader, Panel, Tag } from "@/design-system/";
 
 export const navLink = "ckm-nav__item";
 export const navLinkActive = { className: "ckm-nav__item--active" };

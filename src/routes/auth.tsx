@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-import { ContextHeader, Notice } from "@/design-system/design-system---cognitive-km-83294a";
+import { ContextHeader, Notice } from "@/design-system/";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth")({

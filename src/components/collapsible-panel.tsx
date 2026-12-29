@@ -1,7 +1,7 @@
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Panel } from "@/design-system/design-system---cognitive-km-83294a";
+import { Panel } from "@/design-system/";
 
 type PanelProps = ComponentProps<typeof Panel>;
 

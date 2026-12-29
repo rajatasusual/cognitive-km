@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Notice } from "@/design-system/design-system---cognitive-km-83294a";
+import { Notice } from "@/design-system/";
 import { label, type HypothesisState } from "@/lib/km";
 import { RATIONALE_REQUIRED, validateHypothesisTransition } from "@/lib/km-governance";
 import { transitionHypothesisState } from "@/lib/km-hypothesis.functions";

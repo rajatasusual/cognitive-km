@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 
-import { ArchitectureNav, Button, CognitiveShell } from "@/design-system/design-system---cognitive-km-83294a";
+import { ArchitectureNav, Button, CognitiveShell } from "@/design-system/";
 import { BackgroundTasks } from "@/components/background-tasks";
 import { supabase } from "@/integrations/supabase/client";
 import { accessQuery } from "@/lib/admin-queries";

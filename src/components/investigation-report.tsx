@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { formatWhen, StatusBadge } from "@/components/status-badge";
-import { Notice, Panel } from "@/design-system/design-system---cognitive-km-83294a";
+import { Notice, Panel } from "@/design-system/";
 import { label } from "@/lib/km";
 import { hasTriggeredFalsifier, readInvestigationResult, type InvestigationResult } from "@/lib/km-evidence";
 import type { Investigation } from "@/lib/km-data";

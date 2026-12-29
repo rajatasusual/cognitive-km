@@ -8,7 +8,7 @@ import { LimitedList } from "@/components/collapsible-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatWhen, knowledgeStatus } from "@/components/status-badge";
-import { ContextHeader, EmptyState, FilterPill, KnowledgeEntityCard, KnowledgeSearch, Panel } from "@/design-system/design-system---cognitive-km-83294a";
+import { ContextHeader, EmptyState, FilterPill, KnowledgeEntityCard, KnowledgeSearch, Panel } from "@/design-system/";
 import {
   itemsForSource,
   label,

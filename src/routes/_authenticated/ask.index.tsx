@@ -1,5 +1,5 @@
 import { KEEP_TAB_OPEN, longTask, useTaskRunning } from "@/components/background-tasks";
-import { ContextHeader, Notice } from "@/design-system/design-system---cognitive-km-83294a";
+import { ContextHeader, Notice } from "@/design-system/";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";

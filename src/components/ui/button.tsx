@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
-import { Button as CognitiveButton } from "@/design-system/design-system---cognitive-km-83294a";
+import { Button as CognitiveButton } from "@/design-system/";
 
 // Compatibility for existing callers: behaviour stays intact; the library owns the skin.
 type Variant = "default" | "destructive" | "outline" | "secondary" | "ghost" | "link";

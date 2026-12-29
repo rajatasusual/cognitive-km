@@ -19,7 +19,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Notice, Panel } from "@/design-system/design-system---cognitive-km-83294a";
+import { Notice, Panel } from "@/design-system/";
 import { linesToList, readHypothesisDetails } from "@/lib/km";
 import { readInvestigationResult } from "@/lib/km-evidence";
 import { readScopeDefinition, scopeLines } from "@/lib/km-governance";

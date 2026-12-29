@@ -1,4 +1,4 @@
-import { ContextHeader, Notice } from "@/design-system/design-system---cognitive-km-83294a";
+import { ContextHeader, Notice } from "@/design-system/";
 import { LoadError, MissingPage } from "@/components/route-feedback";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";

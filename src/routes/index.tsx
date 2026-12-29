@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { buttonVariants } from "@/components/ui/button";
 import { KnowledgeCycleDiagram } from "@/components/knowledge-cycle";
-import { ContextHeader, Tag } from "@/design-system/design-system---cognitive-km-83294a";
+import { ContextHeader, Tag } from "@/design-system/";
 
 const DESCRIPTION =
   "Capture what you observe, connect it, propose hypotheses and review them against evidence — with every change kept on record.";
