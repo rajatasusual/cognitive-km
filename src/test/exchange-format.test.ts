@@ -1,5 +1,5 @@
 import { decode } from "@toon-format/toon";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   decodeToonReply,
@@ -13,12 +13,6 @@ import {
 } from "@/lib/km-exchange";
 import { buildNetwork } from "@/lib/km-network";
 import { answerRequest, discoveryRequest, investigationKnowledge, investigationRequest, PART_KEYS } from "@/lib/km-prompts";
-
-const streamResponse = vi.fn();
-vi.mock("@lovable.dev/ai-gateway", () => ({
-  GatewayError: class GatewayError extends Error {},
-  streamResponse: (...args: unknown[]) => streamResponse(...args),
-}));
 
 const item = (n: number, over: Partial<ItemFacts> = {}): ItemFacts => ({
   n,
@@ -231,55 +225,108 @@ describe("replies read from TOON", () => {
 });
 
 describe("asking again in JSON", () => {
-  const events = (text: string, finished = true) =>
-    (async function* () {
-      yield { type: "response.output_text.delta", delta: text };
-      if (finished) yield { type: "response.completed", response: { usage: { input_tokens: 10, output_tokens: 5, output_tokens_details: { reasoning_tokens: 1 } } } };
-    })();
+  const send = vi.fn<(url: string, init: { body: string }) => Promise<Response>>();
+  const reply = (text: string) =>
+    new Response(
+      JSON.stringify({
+        output: [{ type: "message", content: [{ type: "output_text", text }] }],
+        usage: { input_tokens: 10, output_tokens: 5, output_tokens_details: { reasoning_tokens: 1 } },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  const sentBody = (call: number) => JSON.parse(send.mock.calls[call]?.[1].body ?? "{}") as { model: string; input: string; text?: { format: unknown } };
 
   beforeEach(() => {
-    streamResponse.mockReset();
+    send.mockReset();
+    vi.stubGlobal("fetch", send);
+    vi.stubEnv("INFERENCE", "openrouter");
+    vi.stubEnv("OPEN_ROUTER_URL", "https://openrouter.test/api/v1");
+    vi.stubEnv("OPEN_ROUTER_API", "test-key");
+    vi.stubEnv("OPEN_ROUTER_MODEL", "vendor/model");
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it("uses a readable TOON reply without a second call", async () => {
     const { runStructured } = await import("@/lib/ai.server");
-    streamResponse.mockResolvedValueOnce(events(encodeToonReply(report, investigation.schema)));
+    send.mockResolvedValueOnce(reply(encodeToonReply(report, investigation.schema)));
     await expect(runStructured(investigation)).resolves.toEqual(report);
-    expect(streamResponse).toHaveBeenCalledTimes(1);
-    expect(streamResponse.mock.calls[0]?.[0]).not.toHaveProperty("text");
-    expect(streamResponse.mock.calls[0]?.[0].instructions).toContain("falsifiers[N|]{index|status|items|explanation}:");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[0]).toBe("https://openrouter.test/api/v1/responses");
+    expect(sentBody(0)).not.toHaveProperty("text");
+    expect(sentBody(0).model).toBe("vendor/model");
+    expect(sentBody(0).input).toContain("falsifiers[N|]{index|status|items|explanation}:");
   });
 
   it("asks once more in JSON when the TOON reply cannot be read or fails its check", async () => {
     const { runStructured } = await import("@/lib/ai.server");
     for (const bad of ["items[3|]{n|stance}:\n  1|supports", encodeToonReply({ ...report, recommended_action: "celebrate" }, investigation.schema)]) {
-      streamResponse.mockReset();
-      streamResponse.mockResolvedValueOnce(events(bad)).mockResolvedValueOnce(events(JSON.stringify(report)));
+      send.mockReset();
+      send.mockResolvedValueOnce(reply(bad)).mockResolvedValueOnce(reply(JSON.stringify(report)));
       const usage: { reply: string; readable: boolean }[] = [];
       await expect(runStructured({ ...investigation, onUsage: (u) => usage.push(u) })).resolves.toEqual(report);
-      expect(streamResponse).toHaveBeenCalledTimes(2);
-      expect(streamResponse.mock.calls[1]?.[0].text.format).toMatchObject({ type: "json_schema", strict: true });
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(sentBody(1).text?.format).toMatchObject({ type: "json_schema", strict: true });
       expect(usage.map((u) => [u.reply, u.readable])).toEqual([["toon", false], ["json", true]]);
     }
   });
 
-  it("does not ask again when the provider fails or stops early", async () => {
-    const { runStructured } = await import("@/lib/ai.server");
-    streamResponse.mockRejectedValueOnce(new Error("busy"));
+  it("does not ask again when the provider fails", async () => {
+    const { runStructured, describeAiFailure } = await import("@/lib/ai.server");
+    send.mockRejectedValueOnce(new Error("busy"));
     await expect(runStructured(investigation)).rejects.toThrow("busy");
-    streamResponse.mockResolvedValueOnce(events("items[1|]", false));
-    await expect(runStructured(investigation)).rejects.toThrow("stopped before finishing");
-    expect(streamResponse).toHaveBeenCalledTimes(2);
+    send.mockResolvedValueOnce(new Response("no credit", { status: 402 }));
+    const failure = await runStructured(investigation).catch((e: unknown) => e);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(describeAiFailure(failure)).toContain("run out of credit");
   });
 
   it("a JSON request is sent as before", async () => {
     const { runStructured } = await import("@/lib/ai.server");
-    streamResponse.mockResolvedValueOnce(events(JSON.stringify(report)));
+    send.mockResolvedValueOnce(reply(JSON.stringify(report)));
     await expect(runStructured({ ...investigation, reply: "json" })).resolves.toEqual(report);
-    const sent = streamResponse.mock.calls[0]?.[0];
-    expect(sent.instructions).toBe(investigation.instructions);
-    expect(sent.text.format).toMatchObject({ type: "json_schema", name: "hypothesis_investigation", strict: true });
+    expect(sentBody(0).input.startsWith(investigation.instructions)).toBe(true);
+    expect(sentBody(0).text?.format).toMatchObject({ type: "json_schema", name: "hypothesis_investigation", strict: true });
+  });
+});
+
+describe("choosing where AI steps run", () => {
+  const full = { OPEN_ROUTER_URL: "u", OPEN_ROUTER_API: "k", AFM_SERVER_URL: "u", AFM_API_KEY: "k" };
+
+  it("has no default provider", async () => {
+    const { selectProvider } = await import("@/lib/ai.server");
+    expect(selectProvider(full)).toEqual({ problem: expect.stringContaining("INFERENCE") });
+    expect(selectProvider({ ...full, INFERENCE: "lovable" })).toHaveProperty("problem");
+  });
+
+  it("uses the provider that INFERENCE names", async () => {
+    const { selectProvider } = await import("@/lib/ai.server");
+    expect(selectProvider({ ...full, INFERENCE: "openrouter" })).toEqual({ provider: "openrouter" });
+    expect(selectProvider({ ...full, INFERENCE: "afm" })).toEqual({ provider: "afm" });
+  });
+
+  it("names the settings that are missing", async () => {
+    const { selectProvider } = await import("@/lib/ai.server");
+    expect(selectProvider({ INFERENCE: "openrouter", OPEN_ROUTER_URL: "u" })).toEqual({ problem: expect.stringContaining("OPEN_ROUTER_API") });
+    expect(selectProvider({ INFERENCE: "afm" })).toEqual({ problem: expect.stringContaining("AFM_SERVER_URL and AFM_API_KEY") });
+  });
+
+  it("fails an AI step with that message instead of calling anything", async () => {
+    vi.stubEnv("INFERENCE", "");
+    const send = vi.fn();
+    vi.stubGlobal("fetch", send);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { runStructured, describeAiFailure } = await import("@/lib/ai.server");
+    const failure = await runStructured(investigation).catch((e: unknown) => e);
+    expect(describeAiFailure(failure)).toContain('set INFERENCE to "openrouter" or "afm"');
+    expect(send).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 });

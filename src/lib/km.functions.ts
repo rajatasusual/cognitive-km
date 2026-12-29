@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { describeAiFailure, KM_MODEL, localModel, runStructured } from "./ai.server";
+import { describeAiFailure, localModel, modelLabel, runStructured } from "./ai.server";
 import { extractedItemType, hasTestableTerms, initialEpistemicState, validIsoDate, verifiedExcerpt } from "./km";
 import { resolveStatements, stripItemNumbers, type StoredAnswer } from "./km-answer";
 import { stepFormats } from "./km-exchange";
@@ -97,7 +97,7 @@ export const extractFromSource = createServerFn({ method: "POST" })
       inserted.map((o) => ({
         event_type: "evidence_extracted",
         actor: "model",
-        model: KM_MODEL,
+        model: modelLabel(),
         object_id: o.id,
         object_title: o.title,
         resulting_state: o.epistemic_status,
@@ -187,7 +187,7 @@ export const discoverKnowledge = createServerFn({ method: "POST" })
       events.push({
         event_type: "hypothesis_proposed",
         actor: "model",
-        model: KM_MODEL,
+        model: modelLabel(),
         object_id: created.id,
         object_title: created.title,
         resulting_state: "proposed",
@@ -217,7 +217,7 @@ export const discoverKnowledge = createServerFn({ method: "POST" })
         events.push({
           event_type: "connection_inferred",
           actor: "model",
-          model: KM_MODEL,
+          model: modelLabel(),
           object_id: r.source_object_id,
           object_title: titles.get(r.source_object_id) ?? "",
           resulting_state: "candidate",
@@ -340,7 +340,7 @@ export const askQuestion = createServerFn({ method: "POST" })
         .insert({
           question: data.question,
           answer,
-          model: KM_MODEL,
+          model: modelLabel(),
           include_restricted: data.includeRestricted,
           excluded_restricted: excluded,
         })
@@ -350,7 +350,7 @@ export const askQuestion = createServerFn({ method: "POST" })
       await recordModelEvents(supabase, context.userId, [{
         event_type: "question_answered",
         actor: "model",
-        model: KM_MODEL,
+        model: modelLabel(),
         object_title: data.question.slice(0, 200),
         note: `${chosen.length} items read${excluded ? `, ${excluded} restricted left out` : ""}`,
       }]);

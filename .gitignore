@@ -11,7 +11,6 @@ node_modules
 dist
 dist-ssr
 .output
-.lovable
 .vinxi
 .tanstack/**
 .nitro
@@ -33,3 +32,4 @@ dist-ssr
 *.sw?
 
 .env
+**/.temp/**

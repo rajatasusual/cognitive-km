@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { configuredProvider } from "./ai.server";
 import {
   ENTITY_KEYS,
   MEMBER_STATUSES,
@@ -71,7 +72,7 @@ export const platformDashboard = createServerFn({ method: "POST" })
       activity,
       health: [
         { name: "Database", status: "Healthy", note: "Answered this request" },
-        process.env["LOVABLE_API_KEY"]
+        configuredProvider()
           ? { name: "AI service", status: "Healthy", note: "Configured; calls are made when people extract, discover or ask" }
           : { name: "AI service", status: "Unavailable", note: "Not configured" },
       ],

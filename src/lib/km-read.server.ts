@@ -8,7 +8,7 @@ import { buildNetwork } from "./km-network";
 export type Db = SupabaseClient<Database>;
 
 export const NO_SERVER_KEY_MESSAGE =
-  "Investigations are not available when the app runs on a local machine. Use the Lovable preview or the published app.";
+  "Investigations are not available: SUPABASE_SERVICE_ROLE_KEY is not set on this server.";
 
 /**
  * The privileged client, for records only the server may write: investigation reports and history

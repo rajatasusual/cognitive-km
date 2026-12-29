@@ -40,7 +40,7 @@ export function SettingsFields({ value, onChange }: { value: TenantSettings; onC
       <CheckList idPrefix="s-mod" legend="Enabled modules" options={choices(MODULES)} value={value.modules} onChange={(v) => set("modules", v)} />
       <CheckList idPrefix="s-ai" legend="Enabled AI capabilities" options={choices(AI_CAPABILITIES)} value={value.ai_capabilities} onChange={(v) => set("ai_capabilities", v)} />
       <ChoiceField id="s-ret" label="Retention policy" required value={value.retention} onChange={(v) => set("retention", v)} options={choices(["Keep until archived", "Review after the retention period", "Delete only through an approved destruction process"])} />
-      <ChoiceField id="s-auth" label="Authentication requirement" required value={value.authentication} onChange={(v) => set("authentication", v)} options={choices(["Google or Lovable sign-in"])} hint="Only sign-in methods that are set up on this platform are offered." />
+      <ChoiceField id="s-auth" label="Authentication requirement" required value={value.authentication} onChange={(v) => set("authentication", v)} options={choices(["Google sign-in"])} hint="Only sign-in methods that are set up on this platform are offered." />
     </div>
   );
 }

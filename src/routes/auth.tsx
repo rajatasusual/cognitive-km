@@ -1,9 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { useEffect, useState } from "react";
 
-import { Button, ContextHeader, Notice } from "@/design-system/design-system---cognitive-km-83294a";
-import { lovable } from "@/integrations/lovable";
+import { ContextHeader, Notice } from "@/design-system/design-system---cognitive-km-83294a";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth")({
@@ -33,7 +31,7 @@ function GoogleLogo() {
 
 function AuthPage() {
   const navigate = useNavigate();
-  const [busy, setBusy] = useState<"google" | "lovable" | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Already signed in (including the return from a provider): go straight to the workspace.
@@ -47,19 +45,18 @@ function AuthPage() {
     };
   }, [navigate]);
 
-  async function signIn(provider: "google" | "lovable") {
-    setBusy(provider);
+  // Google returns the person to this page; the effect above then opens the workspace.
+  async function signIn() {
+    setBusy(true);
     setError(null);
-    const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: `${window.location.origin}/auth`,
+    const { error: failure } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth` },
     });
-    if (result.redirected) return;
-    if (result.error) {
-      setBusy(null);
+    if (failure) {
+      setBusy(false);
       setError("Sign-in did not complete. Please try again.");
-      return;
     }
-    await navigate({ to: "/knowledge", replace: true });
   }
 
   return (
@@ -72,23 +69,13 @@ function AuthPage() {
         <div className="km-auth-actions">
           <button
             type="button"
-            disabled={busy !== null}
-            onClick={() => void signIn("google")}
+            disabled={busy}
+            onClick={() => void signIn()}
             className="ckm-button km-google-sign-in w-full"
           >
             <GoogleLogo />
             Continue with Google
           </button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={busy !== null}
-            onClick={() => void signIn("lovable")}
-            className="w-full"
-          >
-            <LovableMark className="size-[18px]" />
-            Continue with Lovable
-          </Button>
         </div>
         {error ? (
           <Notice variant="error" title="Sign-in did not complete">{error}</Notice>

@@ -96,7 +96,7 @@ function CreateTenant() {
             <TextField id="a-email" label="Email address" type="email" required value={admin.email} onChange={(v) => setAdmin({ ...admin, email: v })} />
             <TextField id="a-desig" label="Designation" value={admin.designation} onChange={(v) => setAdmin({ ...admin, designation: v })} />
             <p className="text-sm text-muted-foreground sm:col-span-2">
-              Initial role: <strong className="text-foreground">Admin</strong>. No password is created. The person gets access when they sign in with this email using Google or Lovable. Invitation emails are not sent automatically yet, so tell them to sign in.
+              Initial role: <strong className="text-foreground">Admin</strong>. No password is created. The person gets access when they sign in with this email using Google. Invitation emails are not sent automatically yet, so tell them to sign in.
             </p>
           </div>
         ) : null}

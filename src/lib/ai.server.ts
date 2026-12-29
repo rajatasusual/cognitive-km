@@ -1,9 +1,9 @@
-import { GatewayError, streamResponse } from "@lovable.dev/ai-gateway";
-
 import { decodeToonReply, toonReplyGuide, type ExchangeFormat } from "./km-exchange";
 
-export const KM_MODEL = "openai/gpt-6-astra";
-export const OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
+/** Used when OPEN_ROUTER_MODEL is not set. */
+export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
+/** The name recorded for answers from the Apple Foundation Models server, unless AFM_MODEL says otherwise. */
+export const DEFAULT_AFM_MODEL = "apple-foundation-model";
 
 /** One request to a model. `parse` is the check the reply must pass, whatever format it arrived in. */
 type StructuredRequest<T> = {
@@ -32,7 +32,7 @@ export interface ModelUsage {
   ms: number;
 }
 
-type Provider = "lovable" | "openrouter" | "afm";
+export type Provider = "openrouter" | "afm";
 type ModelText = { text: string | undefined; input: number | null; output: number | null; reasoning: number | null };
 
 type OpenRouterResponse = {
@@ -49,18 +49,60 @@ type OpenRouterResponse = {
 /** The provider answered with a failure, or stopped early: asking again in another format would not help. */
 class ProviderError extends Error {
   override readonly name = "ProviderError";
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
+/** No inference provider is set up on this server. The message names what is missing. */
+export class ProviderSetupError extends Error {
+  override readonly name = "ProviderSetupError";
+}
+
+type Env = Record<string, string | undefined>;
+const REQUIRED: Record<Provider, string[]> = {
+  openrouter: ["OPEN_ROUTER_URL", "OPEN_ROUTER_API"],
+  afm: ["AFM_SERVER_URL", "AFM_API_KEY"],
+};
+
+/** Which provider the settings name, or what is missing. There is no default provider. */
+export function selectProvider(env: Env): { provider: Provider } | { problem: string } {
+  const wanted = env["INFERENCE"];
+  if (wanted !== "openrouter" && wanted !== "afm") {
+    return { problem: 'AI is not set up on this server: set INFERENCE to "openrouter" or "afm".' };
+  }
+  const missing = REQUIRED[wanted].filter((name) => !env[name]);
+  if (missing.length > 0) {
+    return { problem: `AI is not set up on this server: INFERENCE is "${wanted}" but ${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} missing.` };
+  }
+  return { provider: wanted };
+}
+
+/** The provider in use, or null when none is set up. */
+export function configuredProvider(): Provider | null {
+  const chosen = selectProvider(process.env);
+  return "provider" in chosen ? chosen.provider : null;
 }
 
 function provider(): Provider {
-  const inference = process.env["INFERENCE"];
-  if (inference == "openrouter" && process.env["OPEN_ROUTER_API"] && process.env["OPEN_ROUTER_URL"]) return "openrouter";
-  if (inference == "afm" && process.env["AFM_SERVER_URL"] && process.env["AFM_API_KEY"]) return "afm";
-  return "lovable";
+  const chosen = selectProvider(process.env);
+  if ("problem" in chosen) throw new ProviderSetupError(chosen.problem);
+  return chosen.provider;
+}
+
+/** The model name stored beside what a model produced. */
+export function modelLabel(): string {
+  return configuredProvider() === "afm"
+    ? process.env["AFM_MODEL"] || DEFAULT_AFM_MODEL
+    : process.env["OPEN_ROUTER_MODEL"] || DEFAULT_OPENROUTER_MODEL;
 }
 
 /** True when a small model on the person's own machine answers; it keeps JSON unless told otherwise. */
 export function localModel(): boolean {
-  return provider() === "afm";
+  return configuredProvider() === "afm";
 }
 
 const JSON_ONLY_INSTRUCTION =
@@ -86,7 +128,7 @@ async function postJson<T>(url: string, body: unknown, authorization: string, na
   if (!response.ok) {
     const details = await response.text().catch(() => "");
     const suffix = details ? `: ${details}` : "";
-    throw new ProviderError(`${name} returned HTTP ${response.status}${suffix}`);
+    throw new ProviderError(`${name} returned HTTP ${response.status}${suffix}`, response.status);
   }
 
   return (await response.json()) as T;
@@ -123,7 +165,7 @@ async function runOpenRouterCall(args: Call, reply: ExchangeFormat): Promise<Mod
   const data = await postJson<OpenRouterResponse>(
     `${baseUrl.replace(/\/+$/, "")}/responses`,
     {
-      model: OPENROUTER_MODEL,
+      model: process.env["OPEN_ROUTER_MODEL"] || DEFAULT_OPENROUTER_MODEL,
       input,
       ...(reply === "toon"
         ? {}
@@ -188,52 +230,7 @@ async function runLocalAfm(args: Call, reply: ExchangeFormat): Promise<ModelText
   };
 }
 
-/** Calls the Lovable AI gateway. */
-async function runGateway(args: Call, reply: ExchangeFormat): Promise<ModelText> {
-  const stream = await streamResponse({
-    model: KM_MODEL,
-    instructions: reply === "toon" ? `${args.instructions}\n\n${toonReplyGuide(args.schema)}` : args.instructions,
-    input: [{ role: "user", content: args.input }],
-    ...(reply === "toon"
-      ? {}
-      : {
-          text: {
-            format: {
-              type: "json_schema" as const,
-              name: args.name,
-              schema: args.schema,
-              strict: true,
-            },
-          },
-        }),
-  });
-
-  let text = "";
-  let completed = false;
-  let input: number | null = null;
-  let output: number | null = null;
-  let reasoning: number | null = null;
-
-  for await (const event of stream) {
-    if (event.type === "response.output_text.delta") {
-      text += event.delta;
-    } else if (event.type === "response.completed") {
-      completed = true;
-      const usage = event.response.usage;
-      input = usage?.input_tokens ?? null;
-      output = usage?.output_tokens ?? null;
-      reasoning = usage?.output_tokens_details?.reasoning_tokens ?? null;
-    }
-  }
-
-  if (!completed) {
-    throw new ProviderError("The model stopped before finishing its answer.");
-  }
-
-  return { text, input, output, reasoning };
-}
-
-const PROVIDER_NAMES: Record<Provider, string> = { lovable: "AI gateway", openrouter: "OpenRouter", afm: "Local AFM" };
+const PROVIDER_NAMES: Record<Provider, string> = { openrouter: "OpenRouter", afm: "Local AFM" };
 
 /**
  * Runs one request and returns its checked reply. A reply asked for in TOON is read strictly and
@@ -243,7 +240,7 @@ const PROVIDER_NAMES: Record<Provider, string> = { lovable: "AI gateway", openro
 export async function runStructured<T>(args: StructuredRequest<T>): Promise<T> {
   const which = provider();
   const call = (reply: ExchangeFormat) =>
-    which === "openrouter" ? runOpenRouterCall(args, reply) : which === "afm" ? runLocalAfm(args, reply) : runGateway(args, reply);
+    which === "openrouter" ? runOpenRouterCall(args, reply) : runLocalAfm(args, reply);
   const record = (reply: ExchangeFormat, readable: boolean, out: ModelText, started: number) => {
     const usage: ModelUsage = {
       step: args.name,
@@ -283,11 +280,16 @@ export async function runStructured<T>(args: StructuredRequest<T>): Promise<T> {
 export function describeAiFailure(error: unknown): string {
   console.error("[ai]", error);
 
-  if (error instanceof GatewayError) {
-    if (error.httpStatus === 402) {
-      return "AI usage for this workspace has run out. Add credits, then try again.";
+  if (error instanceof ProviderSetupError) return error.message;
+
+  if (error instanceof ProviderError) {
+    if (error.status === 401 || error.status === 403) {
+      return "The AI provider refused the key configured on this server. Check it, then try again.";
     }
-    if (error.httpStatus === 429) {
+    if (error.status === 402) {
+      return "The AI provider account has run out of credit. Add credit with the provider, then try again.";
+    }
+    if (error.status === 429) {
       return "The AI service is busy right now. Wait a moment and try again.";
     }
   }

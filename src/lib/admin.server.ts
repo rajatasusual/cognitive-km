@@ -7,13 +7,13 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { type AccountEmailRecord, type InviterStanding, canAssignInTenant, confirmedEmail, invitationStands, normaliseEmail } from "./admin-rules";
 
-/** The private server key exists only in the Lovable Cloud runtime; a copy run on a local machine has none. */
+/** The private server key is a server-only setting; a copy started without it cannot run administration. */
 export function hasPrivilegedClient(): boolean {
   return Boolean(process.env["SUPABASE_SERVICE_ROLE_KEY"]);
 }
 
 export const LOCAL_ADMIN_MESSAGE =
-  "Administration is not available when the app runs on a local machine. Use the Lovable preview or the published app.";
+  "Administration is not available: SUPABASE_SERVICE_ROLE_KEY is not set on this server.";
 
 /** Privileged client. Every use must follow a successful `guard` for the same organisation. */
 export function db(): SupabaseClient {

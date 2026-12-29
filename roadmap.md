@@ -82,4 +82,3 @@ Knowledge stays private per person for now; krajat4@gmail.com is the first Super
 - [x] M5 Compared results in both formats (docs/toon-measurements.md); investigation, answer and discovery now default to TOON
 - [ ] Run one investigation, one discovery and one question in the app itself with TOON on (not run: they save to the account)
 - [ ] Time TOON on the local AFM model before switching it on there (needs the user's machine)
-

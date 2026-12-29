@@ -155,7 +155,7 @@ function AdminUsers() {
             >
               <DialogHeader>
                 <DialogTitle>Invite user</DialogTitle>
-                <DialogDescription>No password is created. The person signs in with Google or Lovable using this email.</DialogDescription>
+                <DialogDescription>No password is created. The person signs in with Google using this email.</DialogDescription>
               </DialogHeader>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <TextField id="inv-name" label="Full name" value={inviting.fullName} onChange={(v) => setInviting({ ...inviting, fullName: v })} />

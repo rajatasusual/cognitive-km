@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { describeAiFailure, KM_MODEL, localModel, runStructured } from "./ai.server";
+import { describeAiFailure, localModel, modelLabel, runStructured, selectProvider } from "./ai.server";
 import { HYPOTHESIS_STATES, readHypothesisDetails, readStatementDetails } from "./km";
 import { independentOrigins } from "./km-confidence";
 import { assembleInvestigation } from "./km-evidence";
@@ -135,6 +135,10 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
       if (found) return { ok: true, id: found.id, reused: true, suggested: 0, held: 0 };
     }
 
+    // With no provider set up, nothing is recorded: the person gets the setup message instead of a failed run.
+    const inference = selectProvider(process.env);
+    if ("problem" in inference) return { ok: false, error: inference.problem };
+
     // A run left "running" by an interrupted request is closed as failed so it never blocks or misleads.
     const stale = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const { error: staleError } = await writer
@@ -148,7 +152,7 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
 
     const { data: run, error: runError } = await writer
       .from("hypothesis_investigations")
-      .insert({ user_id: userId, hypothesis_id: hypothesis.id, model: KM_MODEL, fingerprint, include_restricted: data.includeRestricted })
+      .insert({ user_id: userId, hypothesis_id: hypothesis.id, model: modelLabel(), fingerprint, include_restricted: data.includeRestricted })
       .select("id,run_number")
       .single();
     if (runError) {
@@ -160,7 +164,7 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
         {
           event_type,
           actor,
-          model: actor === "model" ? KM_MODEL : null,
+          model: actor === "model" ? modelLabel() : null,
           object_id: hypothesis.id,
           object_title: hypothesis.title,
           resulting_state: hypothesis.epistemic_status,
@@ -281,7 +285,7 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
     ].map((e) => ({
       ...e,
       actor: "model",
-      model: KM_MODEL,
+      model: modelLabel(),
       object_id: hypothesis.id,
       object_title: hypothesis.title,
       resulting_state: hypothesis.epistemic_status,

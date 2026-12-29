@@ -1,29 +1,44 @@
-# Welcome to your Lovable project
+# Cognitive KM
 
-This project was built with [Lovable](https://lovable.dev).
+An evidence-grounded knowledge workspace: capture sources, review extracted statements, connect and challenge claims, ask questions with citations, and maintain an immutable audit trail.
 
-## Build with Lovable
+**Stack**: TanStack Start (React 19, Vite), Tailwind CSS, Supabase (Postgres, Google OAuth), and OpenRouter or Apple Foundation Models (AFM) for inference.  
+**Package Manager**: [Bun](https://bun.sh) (v1.2+)
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+---
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+## Quick start on macOS
 
-## Development
+### 1. Prerequisites
+- [Bun](https://bun.sh) installed (`curl -fsSL https://bun.sh/install | bash`)
+- A Supabase project with database migrations applied (see [docs/self-hosting.md](docs/self-hosting.md))
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
+### 2. Install dependencies
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
 ```
 
-## Built with
+### 3. Environment configuration
+Create your `.env` file with your Supabase keys and inference settings:
+```sh
+cp .env.example .env # or configure matching docs/self-hosting.md
+```
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+### 4. Run the development server
+```sh
+bun dev
+```
+Open [http://localhost:8080](http://localhost:8080) in your browser.
+
+---
+
+## Available scripts
+
+| Command | Action |
+| :--- | :--- |
+| `bun dev` | Starts Vite dev server with hot reload |
+| `bun test` | Runs the test suite via Vitest |
+| `bun run test:watch` | Runs Vitest in watch mode |
+| `bun run build` | Builds production bundle |
+| `bun run lint` | Runs ESLint checks |
+| `bun run format` | Formats code with Prettier |

@@ -54,7 +54,7 @@ function GlobalUsers() {
 
   return (
     <div>
-      <PageHeader title="Global users" description="Accounts across all organisations. Passwords are never stored or shown here: people sign in with Google or Lovable." />
+      <PageHeader title="Global users" description="Accounts across all organisations. Passwords are never stored or shown here: people sign in with Google." />
       <TableToolbar
         search={search.q ?? ""}
         onSearch={(q) => onSearch({ q: q || undefined, page: undefined })}

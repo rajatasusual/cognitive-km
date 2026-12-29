@@ -117,7 +117,7 @@ export const tenantSettingsSchema = z.object({
   modules: z.array(z.string().max(60)).max(20).default([...MODULES]),
   ai_capabilities: z.array(z.string().max(80)).max(20).default([...AI_CAPABILITIES]),
   retention: z.string().max(120).default("Keep until archived"),
-  authentication: z.string().max(120).default("Google or Lovable sign-in"),
+  authentication: z.string().max(120).default("Google sign-in"),
 });
 export type TenantSettings = z.infer<typeof tenantSettingsSchema>;
 
