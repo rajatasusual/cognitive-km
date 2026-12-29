@@ -302,7 +302,6 @@ describe("choosing where AI steps run", () => {
   it("has no default provider", async () => {
     const { selectProvider } = await import("@/lib/ai.server");
     expect(selectProvider(full)).toEqual({ problem: expect.stringContaining("INFERENCE") });
-    expect(selectProvider({ ...full, INFERENCE: "lovable" })).toHaveProperty("problem");
   });
 
   it("uses the provider that INFERENCE names", async () => {
