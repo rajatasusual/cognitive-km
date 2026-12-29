@@ -28,6 +28,7 @@ const NAV = [
   { to: "/knowledge", label: "Knowledge" },
   { to: "/ask", label: "Ask" },
   { to: "/history", label: "History" },
+  { to: "/help", label: "Help" },
 ] as const;
 
 function Shell() {

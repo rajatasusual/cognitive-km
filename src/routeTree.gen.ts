@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as SuspendedRouteImport } from './routes/suspended'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCaptureRouteImport } from './routes/_authenticated/capture'
+import { Route as AuthenticatedHelpRouteImport } from './routes/_authenticated/help'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedPlatformRouteImport } from './routes/_authenticated/platform'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
@@ -65,6 +66,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
 const AuthenticatedCaptureRoute = AuthenticatedCaptureRouteImport.update({
   id: '/capture',
   path: '/capture',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedHelpRoute = AuthenticatedHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedHistoryRoute = AuthenticatedHistoryRouteImport.update({
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/suspended': typeof SuspendedRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/capture': typeof AuthenticatedCaptureRoute
+  '/help': typeof AuthenticatedHelpRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/platform': typeof AuthenticatedPlatformRouteWithChildren
   '/review': typeof AuthenticatedReviewRoute
@@ -225,6 +232,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/suspended': typeof SuspendedRoute
   '/capture': typeof AuthenticatedCaptureRoute
+  '/help': typeof AuthenticatedHelpRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/review': typeof AuthenticatedReviewRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
@@ -255,6 +263,7 @@ export interface FileRoutesById {
   '/suspended': typeof SuspendedRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/capture': typeof AuthenticatedCaptureRoute
+  '/_authenticated/help': typeof AuthenticatedHelpRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/platform': typeof AuthenticatedPlatformRouteWithChildren
   '/_authenticated/review': typeof AuthenticatedReviewRoute
@@ -286,6 +295,7 @@ export interface FileRouteTypes {
     | '/suspended'
     | '/admin'
     | '/capture'
+    | '/help'
     | '/history'
     | '/platform'
     | '/review'
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/suspended'
     | '/capture'
+    | '/help'
     | '/history'
     | '/review'
     | '/admin/audit'
@@ -343,6 +354,7 @@ export interface FileRouteTypes {
     | '/suspended'
     | '/_authenticated/admin'
     | '/_authenticated/capture'
+    | '/_authenticated/help'
     | '/_authenticated/history'
     | '/_authenticated/platform'
     | '/_authenticated/review'
@@ -416,6 +428,13 @@ declare module '@tanstack/react-router' {
       path: '/capture'
       fullPath: '/capture'
       preLoaderRoute: typeof AuthenticatedCaptureRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/help': {
+      id: '/_authenticated/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof AuthenticatedHelpRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/history': {
@@ -629,6 +648,7 @@ const AuthenticatedPlatformRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedCaptureRoute: typeof AuthenticatedCaptureRoute
+  AuthenticatedHelpRoute: typeof AuthenticatedHelpRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedPlatformRoute: typeof AuthenticatedPlatformRouteWithChildren
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
@@ -641,6 +661,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedCaptureRoute: AuthenticatedCaptureRoute,
+  AuthenticatedHelpRoute: AuthenticatedHelpRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedPlatformRoute: AuthenticatedPlatformRouteWithChildren,
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,

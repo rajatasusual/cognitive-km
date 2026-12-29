@@ -136,3 +136,10 @@
 /* Required Google brand treatment is the sole provider-specific skin exception. */
 .km-google-sign-in { background-color: #FFFFFF; border-color: #747775; color: #1F1F1F; gap: 10px; padding-inline: 12px; }
 .km-google-sign-in:hover { background-color: #F2F2F2; color: #1F1F1F; }
+
+/* Shared guide and lifecycle compositions; all values come from the attached library. */
+.km-cycle { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--ckm-edge-width), 1fr)); gap: var(--ckm-space-4); list-style: none; margin: 0; padding: 0; }
+.km-cycle > li { min-width: 0; }
+.km-guide-list { display: grid; gap: var(--ckm-space-3); margin: 0; padding-inline-start: var(--ckm-space-5); }
+.km-state-list { display: grid; gap: var(--ckm-space-3); list-style: none; margin: 0; padding: 0; }
+.km-state-list > li { display: grid; gap: var(--ckm-space-1); }
