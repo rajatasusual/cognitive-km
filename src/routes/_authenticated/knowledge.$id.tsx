@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useRunningInvestigations } from "@/components/investigation-status";
 import { createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -199,6 +200,7 @@ function DetailPage() {
     ? nextStates
     : GENERAL_STATES.filter((s) => s !== object.epistemic_status);
   const investigations = useQuery({ ...investigationsQuery(id), enabled: isHypothesis });
+  const investigationRunning = useRunningInvestigations().has(id);
   const scopes = useQuery({ ...scopeVersionsQuery(id), enabled: isHypothesis });
   const latestRun = (investigations.data ?? []).find((i) => i.status === "completed");
   const latestResult = latestRun ? readInvestigationResult(latestRun.result) : null;
@@ -246,7 +248,7 @@ function DetailPage() {
         <div className="flex flex-wrap items-center gap-(--ckm-space-2)">
           {isHypothesis ? (
             <Button size="sm" onClick={() => reveal("investigation")}>
-              Investigate
+              {investigationRunning ? "Investigating… see progress" : "Investigate"}
             </Button>
           ) : null}
           {isHypothesis && (scopes.data ?? []).length > 0 ? (

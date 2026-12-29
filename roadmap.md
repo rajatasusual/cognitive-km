@@ -73,3 +73,13 @@ Knowledge stays private per person for now; krajat4@gmail.com is the first Super
 - [x] Source titles and counts on Capture open Knowledge filtered to that source; Knowledge has a Source filter
 - [x] Archive, Dismiss, Decline, Delete, Suspend and Deactivate use the warning button style
 - [ ] The narrow-window row placement should also be corrected in the design system project itself
+
+## TOON for model exchanges (approved plan, 29 Dec 2026)
+- [x] M1 Measure each step on real saved items; log tokens used by every model call
+- [x] M2 One exchange module, per-step format setting, `EXCHANGE_FORMAT` override, JSON fallback
+- [x] M3 Knowledge sent as source, item and connection tables
+- [x] M4 TOON replies for investigation, discovery and answers
+- [x] M5 Compared results in both formats (docs/toon-measurements.md); investigation, answer and discovery now default to TOON
+- [ ] Run one investigation, one discovery and one question in the app itself with TOON on (not run: they save to the account)
+- [ ] Time TOON on the local AFM model before switching it on there (needs the user's machine)
+

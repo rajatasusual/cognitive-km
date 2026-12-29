@@ -218,6 +218,22 @@ export const investigationsQuery = (hypothesisId: string) =>
     },
   });
 
+/** Runs the server has opened and not yet closed, started within the last ten minutes. */
+export const activeInvestigationsQuery = queryOptions({
+  queryKey: ["investigations", "running"],
+  queryFn: async (): Promise<Pick<Investigation, "id" | "hypothesis_id" | "run_number" | "created_at">[]> => {
+    const { data, error } = await supabase
+      .from("hypothesis_investigations")
+      .select("id,hypothesis_id,run_number,created_at")
+      .eq("status", "running")
+      .gte("created_at", new Date(Date.now() - 10 * 60 * 1000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw error;
+    return data;
+  },
+});
+
 /** The most recent finished reports across all hypotheses, newest first. */
 export const recentInvestigationsQuery = queryOptions({
   queryKey: ["investigations"],

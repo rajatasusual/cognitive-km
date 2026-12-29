@@ -1,10 +1,10 @@
-import { KEEP_TAB_OPEN, longTask, useTaskRunning } from "@/components/background-tasks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { InvestigationReport } from "@/components/investigation-report";
+import { InvestigationProgress, useRunningInvestigations, useStartInvestigation } from "@/components/investigation-status";
 import { emptyScopeDraft, ScopeForm, scopeFromDraft } from "@/components/scope-form";
 import { formatWhen, StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ import { Notice, Panel } from "@/design-system/design-system---cognitive-km-8329
 import { linesToList, readHypothesisDetails } from "@/lib/km";
 import { readInvestigationResult } from "@/lib/km-evidence";
 import { readScopeDefinition, scopeLines } from "@/lib/km-governance";
-import { investigateHypothesis, reviseScope } from "@/lib/km-hypothesis.functions";
+import { reviseScope } from "@/lib/km-hypothesis.functions";
 import {
   Refused,
   updateHypothesisDetails,
@@ -99,8 +99,6 @@ export function HypothesisDetailsDialog({ object, onClose }: { object: Knowledge
 }
 
 export function InvestigationSection({ object, investigations }: { object: KnowledgeObject; investigations: Investigation[] }) {
-  const queryClient = useQueryClient();
-  const investigate = useServerFn(investigateHypothesis);
   const [includeRestricted, setIncludeRestricted] = useState(false);
   const [shown, setShown] = useState<string | null>(null);
   const completed = investigations.filter((i) => i.status === "completed");
@@ -108,32 +106,9 @@ export function InvestigationSection({ object, investigations }: { object: Knowl
   const visible = completed.find((i) => i.id === shown) ?? latest;
   const lastFailed = investigations[0]?.status === "failed" ? investigations[0] : null;
 
-  const investigating = useTaskRunning("investigation", object.id);
-  const run = useMutation({
-    ...longTask("investigation", "Investigation", `/knowledge/${object.id}`, "the hypothesis", { id: object.id, quiet: true }),
-    mutationFn: (forceRefresh: boolean) =>
-      investigate({ data: { hypothesisId: object.id, includeRestricted, forceRefresh } }),
-    // A run can finish on the server even when its reply is lost, so always reload what was saved.
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["investigations"] }),
-        queryClient.invalidateQueries({ queryKey: ["relationships"] }),
-        queryClient.invalidateQueries({ queryKey: ["events"] }),
-      ]),
-    onSuccess: (result) => {
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-      setShown(result.id);
-      toast.success(
-        result.reused
-          ? "Nothing has changed since the last report, so it is shown again."
-          : `Investigation finished${result.suggested ? `; ${result.suggested} ${result.suggested === 1 ? "connection is" : "connections are"} waiting in Review` : ""}${result.held ? `; ${result.held} more ${result.held === 1 ? "is" : "are"} listed in the report only` : ""}.`,
-      );
-    },
-    onError: () => toast.error("The investigation did not finish. The hypothesis is unchanged."),
-  });
+  const start = useStartInvestigation();
+  const running = useRunningInvestigations().get(object.id);
+  const investigating = !!running;
 
   return (
     <div className="grid gap-4">
@@ -143,11 +118,11 @@ export function InvestigationSection({ object, investigations }: { object: Knowl
           each thing that would prove it wrong. It can take up to a minute and never changes the status.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => run.mutate(false)} disabled={investigating}>
-            {latest ? "Investigate again" : "Investigate"}
+          <Button onClick={() => start(object.id, { includeRestricted })} disabled={investigating}>
+            {investigating ? "Investigating…" : latest ? "Investigate again" : "Investigate"}
           </Button>
           {latest ? (
-            <Button variant="outline" onClick={() => run.mutate(true)} disabled={investigating}>
+            <Button variant="outline" onClick={() => start(object.id, { includeRestricted, forceRefresh: true })} disabled={investigating}>
               Force a fresh run
             </Button>
           ) : null}
@@ -158,14 +133,7 @@ export function InvestigationSection({ object, investigations }: { object: Knowl
         <Label htmlFor="inv-restricted">Include restricted material</Label>
       </div>
 
-      {investigating ? (
-        <div role="status">
-          <Notice title="Investigation is running…">
-            Sorting the recorded items into evidence for and against and checking each thing that would prove this
-            wrong. This can take up to a minute. {KEEP_TAB_OPEN} The report appears here and the status does not change.
-          </Notice>
-        </div>
-      ) : null}
+      {running ? <InvestigationProgress run={running} /> : null}
       {lastFailed && !investigating ? (
         <Notice variant="warning" title={`Run ${lastFailed.run_number} did not finish`}>
           {lastFailed.error ?? "No report was produced."} The hypothesis is unchanged.

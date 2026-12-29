@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, TablesInsert } from "@/integrations/supabase/types";
-import { isRestricted, originKeys, readStatementDetails, referenceIndex, withoutRestricted } from "./km";
+import { buildNetwork } from "./km-network";
 
 export type Db = SupabaseClient<Database>;
 
@@ -78,45 +78,5 @@ export async function loadNetwork(supabase: Db) {
         .range(from, to),
     ),
   ]);
-  // Rejected links are never followed, but are remembered so the same suggestion is not made twice.
-  const relationships = everyLink.filter((r) => r.status !== "rejected");
-  const linkKeys = new Set(everyLink.map((r) => `${r.source_object_id}|${r.target_object_id}|${r.type}`));
-  const sourceOf = new Map(sources.map((s) => [s.id, s]));
-  const dateOf = (o: { occurred_on: string | null; source_id: string | null }) =>
-    o.occurred_on ?? sourceOf.get(o.source_id ?? "")?.document_date ?? null;
-  const references = referenceIndex(sources);
-  // An item that names the source it repeats is grouped with that source, not with the document it sits in.
-  const originOf = (o: { id: string; source_id: string | null; details: unknown }) =>
-    originKeys(sourceOf.get(o.source_id ?? ""), o.id, o.details, references)[0] ?? `item:${o.id}`;
-  const restricted = (o: { source_id: string | null; details: unknown }) =>
-    isRestricted(sourceOf.get(o.source_id ?? "")?.classification, o.details);
-  return { objects, sources, relationships, linkKeys, sourceOf, dateOf, originOf, restricted };
-}
-export type Network = Awaited<ReturnType<typeof loadNetwork>>;
-export type NetworkObject = Network["objects"][number];
-
-/** Restricted items stay out unless the person asks for them. */
-export function visibleObjects(network: Network, includeRestricted: boolean) {
-  return withoutRestricted(network.objects, network.restricted, includeRestricted);
-}
-
-/** One numbered line describing an item for a model: what it is, where it came from, and its caveats. */
-export function describeItem(network: Network, o: NetworkObject, n: number, extra: readonly string[] = [], length = 500): string {
-  const src = network.sourceOf.get(o.source_id ?? "");
-  const d = readStatementDetails(o.details);
-  const facts = [
-    network.dateOf(o) ?? "undated",
-    o.type,
-    o.origin === "human" ? "written by the user" : o.origin,
-    `evidence status: ${o.epistemic_status}`,
-    `formal approval: ${o.institutional_status}`,
-    d.standing && d.standing !== "unstated" ? `source describes it as: ${d.standing}` : "",
-    d.said_by ? `said by: ${d.said_by}` : "",
-    src ? `source: ${src.title}` : "",
-    src?.source_family ? `source family: ${src.source_family}` : "",
-    src?.scope ? `scope: ${src.scope}` : "",
-    d.cites ? `repeats: ${d.cites}` : "",
-    ...extra,
-  ].filter((f) => f.length > 0);
-  return `[${n}] (${facts.join("; ")}) ${o.title} — ${o.content.slice(0, length)}${d.caveats.length ? ` | caveats: ${d.caveats.join("; ")}` : ""}`;
+  return buildNetwork(objects, sources, everyLink);
 }

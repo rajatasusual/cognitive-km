@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { AddKnowledge } from "@/components/add-knowledge";
 import { KEEP_TAB_OPEN, longTask, useTaskResult, useTaskRunning } from "@/components/background-tasks";
 import { CollapsiblePanel, LimitedList } from "@/components/collapsible-panel";
+import { InvestigationRunningLine, useRunningInvestigations, useStartInvestigation } from "@/components/investigation-status";
 import { StatusBadge } from "@/components/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -71,6 +72,8 @@ function ReviewPage() {
     ]);
   }
 
+  const running = useRunningInvestigations();
+  const startInvestigation = useStartInvestigation();
   const discovering = useTaskRunning("discovery");
   const runDiscovery = useMutation({
     ...longTask("discovery", "Discovery", "/review", "Review"),
@@ -93,9 +96,16 @@ function ReviewPage() {
           rationale: "From the review queue",
         },
       }),
-    onSuccess: async (result) => {
+    onSuccess: async (result, v) => {
       await refresh();
-      if (!result.ok) toast.error(`${result.error} Open the hypothesis to complete it.`);
+      if (!result.ok) {
+        toast.error(`${result.error} Open the hypothesis to complete it.`);
+        return;
+      }
+      if (v.next === "under_investigation") {
+        startInvestigation(v.object.id);
+        toast.success("Now under investigation. The investigation has started; follow it in queue 2.");
+      }
     },
     onError: () => toast.error("That change could not be saved."),
   });
@@ -118,6 +128,14 @@ function ReviewPage() {
         x.hypothesis &&
         ["under_investigation", "reopened", "contested", "unresolved"].includes(x.hypothesis.epistemic_status),
     );
+  // Under investigation with no finished report yet: kept in view so a started hypothesis never disappears.
+  const reported = new Set(awaiting.map((x) => x.report.hypothesis_id));
+  const investigating = objects
+    .filter(
+      (o) =>
+        o.type === "hypothesis" && ["under_investigation", "reopened"].includes(o.epistemic_status) && !reported.has(o.id),
+    )
+    .sort((a, b) => Number(running.has(b.id)) - Number(running.has(a.id)));
   const candidates = relationships.filter(
     (r) =>
       r.status === "candidate" &&
@@ -149,7 +167,7 @@ function ReviewPage() {
         <div role="status">
           <Notice title="Discovery is running: looking for connections and hypotheses…">
             Reading across all {objects.length} of your items. This can take up to a minute. {KEEP_TAB_OPEN} New
-            proposals will appear in queues 2 and 3.
+            proposals will appear in queues 3 and 4.
           </Notice>
         </div>
       ) : discovery ? (
@@ -160,7 +178,7 @@ function ReviewPage() {
         >
           {discovery.text}
           {discovery.ok
-            ? " New hypotheses are in queue 2 and new connections in queue 3; none of them count until you decide."
+            ? " New hypotheses are in queue 3 and new connections in queue 4; none of them count until you decide."
             : " Nothing was changed."}
         </Notice>
       ) : waiting > 0 ? (
@@ -207,6 +225,11 @@ function ReviewPage() {
                   >
                     {hypothesis?.title ?? "A hypothesis"}
                   </Link>
+                  {running.get(report.hypothesis_id) ? (
+                    <div className="mt-2">
+                      <InvestigationRunningLine run={running.get(report.hypothesis_id)!} />
+                    </div>
+                  ) : null}
                   <div className="mt-3">
                     <Link to="/knowledge/$id" params={{ id: report.hypothesis_id }} className={buttonVariants()}>
                       Review decision
@@ -219,7 +242,60 @@ function ReviewPage() {
         )}
       </CollapsiblePanel>
       <CollapsiblePanel
-        title={`2. Proposed hypotheses · ${proposed.length}`}
+        key={investigating.length > 0 ? "has-investigating" : "no-investigating"}
+        title={`2. Under investigation · ${investigating.length}`}
+        defaultOpen={investigating.length > 0}
+        hint={
+          investigating.length === 0
+            ? "No hypothesis is under investigation without a report."
+            : `${[...running.keys()].filter((id) => investigating.some((h) => h.id === id)).length} running now. A hypothesis moves to queue 1 when its report is saved.`
+        }
+      >
+        {investigating.length === 0 ? (
+          <p className="ckm-body">No hypothesis is under investigation without a report.</p>
+        ) : (
+          <LimitedList items={investigating} limit={3} noun="hypotheses">
+            {(h) => {
+              const run = running.get(h.id);
+              return (
+                <li key={h.id}>
+                  <Panel variant="muted">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status={h.epistemic_status} />
+                      <span className="ckm-caption">{run ? "Investigation running" : "No report yet"}</span>
+                    </div>
+                    <Link
+                      to="/knowledge/$id"
+                      params={{ id: h.id }}
+                      className="mt-2 block font-medium underline decoration-border underline-offset-4"
+                    >
+                      {h.title}
+                    </Link>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {run ? (
+                        <InvestigationRunningLine run={run} />
+                      ) : (
+                        <Button size="sm" onClick={() => startInvestigation(h.id)}>
+                          Run investigation
+                        </Button>
+                      )}
+                      <Link
+                        to="/knowledge/$id"
+                        params={{ id: h.id }}
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        Open hypothesis
+                      </Link>
+                    </div>
+                  </Panel>
+                </li>
+              );
+            }}
+          </LimitedList>
+        )}
+      </CollapsiblePanel>
+      <CollapsiblePanel
+        title={`3. Proposed hypotheses · ${proposed.length}`}
         defaultOpen={proposed.length > 0}
         hint={
           proposed.length === 0
@@ -270,7 +346,7 @@ function ReviewPage() {
       </CollapsiblePanel>
 
       <CollapsiblePanel
-        title={`3. Candidate connections · ${candidates.length}`}
+        title={`4. Candidate connections · ${candidates.length}`}
         defaultOpen={candidates.length > 0}
         hint={
           candidates.length === 0

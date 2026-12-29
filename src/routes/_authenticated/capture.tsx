@@ -73,7 +73,8 @@ function CapturePage() {
   const [content, setContent] = useState("");
   const [staged, setStaged] = useState<StagedFile[]>([]);
   const [reading, setReading] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  // Kept outside this screen so the count is still right after leaving Capture and coming back mid-run.
+  const [progress, setProgress] = useTaskResult<{ done: number; total: number }>("extraction-progress");
   const [handoff, setHandoff] = useTaskResult<Handoff>("extraction");
   const itemCount = () => queryClient.getQueryData(objectsQuery.queryKey)?.length ?? 0;
 
