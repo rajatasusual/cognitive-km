@@ -1,10 +1,12 @@
 # PostgreSQL Phase 1 scaling
 
-The Phase 1 migrations keep PostgreSQL as the system of record and add database-side retrieval, vector-index preparation, and time partitioning for immutable history.
+The Phase 1 migrations keep PostgreSQL as the system of record and add database-side retrieval, vector storage preparation, and time partitioning for immutable history.
 
 ## Semantic vector preparation
 
-The vector migration enables pgvector in the `extensions` schema, adds a nullable `embedding` column to `knowledge_objects`, and creates a cosine HNSW index. Existing records remain unembedded. No embedding provider, model, dimension policy, backfill, or semantic-search endpoint is configured yet. Before writing embeddings, select one provider/model and enforce a consistent dimension supported by pgvector HNSW (at most 2,000 dimensions for `vector`).
+The vector migration enables pgvector in the `extensions` schema and adds a nullable, unconstrained `embedding` column to `knowledge_objects`. Existing records remain unembedded. No embedding provider, model, dimension policy, HNSW index, backfill, or semantic-search endpoint is configured yet. HNSW requires a fixed vector dimension; after selecting one provider/model and consistent dimension (at most 2,000 dimensions for `vector`), add the corresponding cosine HNSW index.
+
+If a previous run stopped while creating an HNSW index on the unconstrained column, the extension and column setup may already exist; both statements are safe to retry.
 
 ## Immutable history partitions
 
