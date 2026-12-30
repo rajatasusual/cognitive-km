@@ -2,10 +2,7 @@ CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
 
 ALTER TABLE public.knowledge_objects
-  ADD COLUMN embedding extensions.vector;
-CREATE INDEX knowledge_objects_embedding_hnsw_idx
-  ON public.knowledge_objects
-  USING hnsw (embedding extensions.vector_cosine_ops);
+  ADD COLUMN IF NOT EXISTS embedding extensions.vector;
 
 ALTER TABLE public.knowledge_events RENAME TO knowledge_events_legacy;
 ALTER TABLE public.audit_logs RENAME TO audit_logs_legacy;
