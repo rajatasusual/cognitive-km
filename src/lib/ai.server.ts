@@ -1,7 +1,7 @@
 import { decodeToonReply, toonReplyGuide, type ExchangeFormat } from "./km-exchange";
 
 /** Used when OPEN_ROUTER_MODEL is not set. */
-export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
+export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free";
 /** The name recorded for answers from the Apple Foundation Models server, unless AFM_MODEL says otherwise. */
 export const DEFAULT_AFM_MODEL = "apple-foundation-model";
 
