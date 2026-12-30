@@ -79,7 +79,9 @@ export const reviseScope = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-type InvestigateResult = { ok: true; id: string; reused: boolean; suggested: number; held: number } | { ok: false; error: string };
+type InvestigateResult =
+  | { ok: true; id: string; reused: boolean; suggested: number; held: number; embeddingUnavailable: boolean }
+  | { ok: false; error: string };
 
 
 export const investigateHypothesis = createServerFn({ method: "POST" })
@@ -144,7 +146,16 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
         .limit(1);
       if (error) throw error;
       const found = same[0];
-      if (found) return { ok: true, id: found.id, reused: true, suggested: 0, held: 0 };
+      if (found) {
+        return {
+          ok: true,
+          id: found.id,
+          reused: true,
+          suggested: 0,
+          held: 0,
+          embeddingUnavailable: network.embeddingUnavailable,
+        };
+      }
     }
 
     // With no provider set up, nothing is recorded: the person gets the setup message instead of a failed run.
@@ -303,5 +314,12 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
       resulting_state: hypothesis.epistemic_status,
     }));
     await recordModelEvents(supabase, userId, events);
-    return { ok: true, id: run.id, reused: false, suggested: suggestions.length, held };
+    return {
+      ok: true,
+      id: run.id,
+      reused: false,
+      suggested: suggestions.length,
+      held,
+      embeddingUnavailable: network.embeddingUnavailable,
+    };
   });

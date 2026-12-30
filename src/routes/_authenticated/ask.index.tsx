@@ -49,6 +49,9 @@ function AskPage() {
         toast.error(result.error);
         return;
       }
+      if (result.embeddingUnavailable) {
+        toast.warning("Semantic embedding is unavailable; search results may be less relevant.");
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["inquiries"] }),
         queryClient.invalidateQueries({ queryKey: ["events"] }),

@@ -2,11 +2,13 @@
 
 The Phase 1 migrations keep PostgreSQL as the system of record and add database-side retrieval, vector storage preparation, and time partitioning for immutable history.
 
-## Semantic vector preparation
+## Semantic retrieval
 
-The vector migration enables pgvector in the `extensions` schema and adds a nullable, unconstrained `embedding` column to `knowledge_objects`. Existing records remain unembedded. No embedding provider, model, dimension policy, HNSW index, backfill, or semantic-search endpoint is configured yet. HNSW requires a fixed vector dimension; after selecting one provider/model and consistent dimension (at most 2,000 dimensions for `vector`), add the corresponding cosine HNSW index.
+The migrations enable pgvector in the `extensions` schema, constrain `knowledge_objects.embedding` to 1,536 dimensions, add a cosine HNSW index, and expose user-scoped semantic search and embedding-write functions. Embeddings use OpenRouter's `openai/text-embedding-3-small` model at its default 1,536 dimensions. The API response is checked for the exact dimension before any vector is written; each embedded title/content input is limited to 8,000 characters.
 
-If a previous run stopped while creating an HNSW index on the unconstrained column, the extension and column setup may already exist; both statements are safe to retry.
+Newly extracted and manually added items are embedded through the server. To resume or initially backfill existing records, configure `OPEN_ROUTER_API`, `OPEN_ROUTER_URL` (defaults to the OpenRouter API URL), `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`, then run `bun run embeddings:backfill`. It processes rows with no embedding in batches, so it can be rerun after interruption. If the embedding endpoint or model is unavailable, retrieval continues through bounded full-text and graph search and the UI warns that relevance may be reduced.
+
+Semantic search supplements, rather than replaces, the existing full-text and two-hop graph candidates. Discovery uses active hypotheses as vector-search focus; question answering and hypothesis investigation embed their query text. Every database search is user-scoped. The HNSW index supports up to 2,000 vector dimensions, so the selected model's default dimension fits.
 
 ## Immutable history partitions
 

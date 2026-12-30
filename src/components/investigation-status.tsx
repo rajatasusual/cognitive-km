@@ -55,6 +55,9 @@ export function useStartInvestigation() {
             toast.error(result.error);
             return;
           }
+          if (result.embeddingUnavailable) {
+            toast.warning("Semantic embedding is unavailable; this investigation may be less relevant.");
+          }
           toast.success(
             result.reused
               ? "Nothing has changed since the last report, so it is shown again."
