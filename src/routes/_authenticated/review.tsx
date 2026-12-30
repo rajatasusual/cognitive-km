@@ -81,6 +81,9 @@ function ReviewPage() {
     onSuccess: async (result) => {
       await refresh();
       setDiscovery(result.ok ? { ok: true, text: result.summary } : { ok: false, text: result.error });
+      if (result.ok && result.embeddingUnavailable) {
+        toast.warning("Semantic embedding is unavailable; discovery may be less relevant.");
+      }
     },
     onError: () =>
       setDiscovery({ ok: false, text: "Discovery did not finish. Nothing was changed; please try again." }),

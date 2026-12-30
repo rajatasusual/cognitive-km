@@ -96,6 +96,7 @@ function CapturePage() {
       let next = 0;
       let done = 0;
       let failed = 0;
+      let embeddingUnavailable = false;
       setProgress({ done: 0, total: ids.length });
       const worker = async () => {
         for (;;) {
@@ -104,6 +105,7 @@ function CapturePage() {
           try {
             const result = await extract({ data: { sourceId: id } });
             if (!result.ok) failed += 1;
+            else embeddingUnavailable ||= result.embeddingUnavailable ?? false;
           } catch {
             failed += 1;
           }
@@ -113,14 +115,17 @@ function CapturePage() {
         }
       };
       await Promise.all([worker(), worker(), worker()]);
-      return { total: ids.length, failed, before };
+      return { total: ids.length, failed, before, embeddingUnavailable };
     },
     onSettled: async () => {
       setProgress(null);
       await refresh();
     },
-    onSuccess: ({ total, failed, before }) => {
+    onSuccess: ({ total, failed, before, embeddingUnavailable }) => {
       const done = total - failed;
+      if (embeddingUnavailable) {
+        toast.warning("Semantic embedding is unavailable; search results may be less relevant.");
+      }
       setHandoff({
         outcome: failed === 0 ? "done" : done === 0 ? "failed" : "partial",
         text:
@@ -142,6 +147,9 @@ function CapturePage() {
     },
     onSuccess: async ({ result, before, sourceId }) => {
       await refresh();
+      if (result.ok && result.embeddingUnavailable) {
+        toast.warning("Semantic embedding is unavailable; search results may be less relevant.");
+      }
       setHandoff(
         result.ok
           ? { outcome: "done", text: result.summary, before }

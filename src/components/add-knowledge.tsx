@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -22,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { storeKnowledgeEmbeddings } from "@/lib/km.functions";
 import { initialEpistemicState, linesToList, OBJECT_TYPES, TYPE_HINTS, TYPE_LABELS, type ObjectType } from "@/lib/km";
 import { createObject } from "@/lib/km-data";
 
@@ -33,6 +35,7 @@ export function AddKnowledge({
   triggerLabel?: string;
 }) {
   const queryClient = useQueryClient();
+  const storeEmbeddings = useServerFn(storeKnowledgeEmbeddings);
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<ObjectType>(defaultType);
   const [title, setTitle] = useState("");
@@ -43,8 +46,8 @@ export function AddKnowledge({
   const [falsifiers, setFalsifiers] = useState("");
 
   const save = useMutation({
-    mutationFn: () =>
-      createObject({
+    mutationFn: async () => {
+      const object = await createObject({
         type,
         title: title.trim(),
         content: content.trim(),
@@ -59,11 +62,21 @@ export function AddKnowledge({
                 falsifiers: linesToList(falsifiers),
               }
             : {},
-      }),
-    onSuccess: async () => {
+      });
+      try {
+        return await storeEmbeddings({ data: { ids: [object.id] } });
+      } catch (error) {
+        console.error("[embedding]", error);
+        return { embeddingUnavailable: true };
+      }
+    },
+    onSuccess: async ({ embeddingUnavailable }) => {
       await queryClient.invalidateQueries({ queryKey: ["objects"] });
       await queryClient.invalidateQueries({ queryKey: ["events"] });
       toast.success(`${TYPE_LABELS[type]} saved`);
+      if (embeddingUnavailable) {
+        toast.warning("Semantic embedding is unavailable; search results may be less relevant.");
+      }
       setOpen(false);
       setTitle("");
       setContent("");

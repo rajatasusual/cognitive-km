@@ -1,8 +1,9 @@
-// Server-side reads of a person's whole knowledge network, through their own session.
+// Server-side bounded reads of a person's knowledge network, through their own session.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Tables, TablesInsert } from "@/integrations/supabase/types";
+import { embedTexts, EmbeddingUnavailableError, serializeEmbedding } from "./km-embeddings.server";
 import { buildNetwork } from "./km-network";
 
 export type Db = SupabaseClient<Database>;
@@ -36,32 +37,28 @@ export async function recordModelEvents(
   if (error) throw error;
 }
 
-/** Reads every row of a list in pages; a response can be shorter than asked, so advance by what arrived. */
-export async function readAll<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
-  max = 8000,
-): Promise<T[]> {
-  const out: T[] = [];
-  while (out.length < max) {
-    const { data, error } = await page(out.length, out.length + 999);
-    if (error) throw error;
-    if (!data || data.length === 0) break;
-    const room = max - out.length;
-    out.push(...data.slice(0, room));
-    if (data.length > room) break;
-  }
-  if (out.length === max) {
-    const { data, error } = await page(max, max + 999);
-    if (error) throw error;
-    if (data && data.length > 0) {
-      throw new Error(`Knowledge network exceeded the safe server limit of ${max} rows. Use a targeted read.`);
-    }
-  }
-  return out;
+export async function embedKnowledgeObjects(supabase: Db, ids: readonly string[]): Promise<number> {
+  const unique = [...new Set(ids)].slice(0, 100);
+  if (unique.length === 0) return 0;
+  const { data, error } = await supabase
+    .from("knowledge_objects")
+    .select("id,title,content")
+    .in("id", unique)
+    .is("embedding", null);
+  if (error) throw error;
+  if (!data?.length) return 0;
+
+  const embeddings = await embedTexts(data.map((row) => `${row.title}\n${row.content}`));
+  const { data: changed, error: saveError } = await supabase.rpc("set_knowledge_embeddings", {
+    _entries: data.map((row, index) => ({
+      id: row.id,
+      embedding: serializeEmbedding(embeddings[index] ?? []),
+    })),
+  });
+  if (saveError) throw saveError;
+  return changed ?? 0;
 }
 
-const OBJECT_SELECT =
-  "id,type,title,content,origin,epistemic_status,institutional_status,source_id,occurred_on,details,updated_at";
 interface RetrievedObject {
   id: string;
   type: string;
@@ -101,14 +98,36 @@ export async function loadCandidateNetwork(
   options: { limit?: number; query?: string } = {},
 ) {
   const limit = Math.min(Math.max(options.limit ?? 400, 1), 400);
-  let candidateIds: string[] = [];
+  const candidateIds: string[] = [];
+  let embeddingUnavailable = false;
   if (options.query?.trim()) {
+    try {
+      const [queryEmbedding] = await embedTexts([options.query.trim()]);
+      if (queryEmbedding) {
+        const { data, error } = await supabase.rpc("search_knowledge_semantic", {
+          _embedding: serializeEmbedding(queryEmbedding),
+          _limit: Math.max(1, Math.floor(limit / 2)),
+        });
+        if (error) throw error;
+        if (!data?.length) embeddingUnavailable = true;
+        else candidateIds.push(...data.map((row) => row.id));
+      }
+    } catch (error) {
+      if (!(error instanceof EmbeddingUnavailableError)) throw error;
+      embeddingUnavailable = true;
+    }
     const { data, error } = await supabase.rpc("search_knowledge_candidates", {
       _query: options.query.trim(),
       _limit: limit,
     });
     if (error) throw error;
-    candidateIds = (data ?? []).map((row: { id: string }) => row.id);
+    const seen = new Set(candidateIds);
+    for (const row of data ?? []) {
+      if (seen.has(row.id)) continue;
+      if (candidateIds.length >= limit) break;
+      candidateIds.push(row.id);
+      seen.add(row.id);
+    }
   }
 
   const fetchIds = [...candidateIds];
@@ -129,10 +148,10 @@ export async function loadCandidateNetwork(
     }
   }
 
-  return loadNetworkForIds(supabase, fetchIds);
+  return { ...(await loadNetworkForIds(supabase, fetchIds)), embeddingUnavailable };
 }
 
-/** A bounded two-hop graph pool for one hypothesis, with SQL-ranked text fallback in the application. */
+/** A bounded graph pool for one hypothesis, supplemented by semantic and full-text candidates. */
 export async function loadHypothesisNetwork(
   supabase: Db,
   hypothesisId: string,
@@ -146,7 +165,32 @@ export async function loadHypothesisNetwork(
     _limit: bounded,
   });
   if (graphError) throw graphError;
-  let ids = (graphRows ?? []).map((row: { id: string }) => row.id);
+  const ids = (graphRows ?? []).map((row: { id: string }) => row.id);
+  let embeddingUnavailable = false;
+  if (ids.length < bounded && textFallback.trim()) {
+    try {
+      const [queryEmbedding] = await embedTexts([textFallback.trim()]);
+      if (queryEmbedding) {
+        const semanticLimit = Math.floor(Math.max(0, bounded - ids.length) / 2);
+        if (semanticLimit > 0) {
+          const { data, error } = await supabase.rpc("search_knowledge_semantic", {
+            _embedding: serializeEmbedding(queryEmbedding),
+            _limit: semanticLimit,
+          });
+          if (error) throw error;
+          if (!data?.length) embeddingUnavailable = true;
+          const seen = new Set(ids);
+          for (const row of data ?? []) {
+            if (row.id !== hypothesisId && !seen.has(row.id)) ids.push(row.id);
+            if (ids.length >= bounded) break;
+          }
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof EmbeddingUnavailableError)) throw error;
+      embeddingUnavailable = true;
+    }
+  }
   if (ids.length < bounded && textFallback.trim()) {
     const { data: textRows, error: textError } = await supabase.rpc("search_knowledge_candidates", {
       _query: textFallback,
@@ -155,40 +199,14 @@ export async function loadHypothesisNetwork(
     if (textError) throw textError;
     const seen = new Set(ids);
     for (const row of textRows ?? []) {
+      if (row.id === hypothesisId) continue;
       if (!seen.has(row.id)) ids.push(row.id);
       if (ids.length >= bounded) break;
     }
   }
-  ids = ids.filter((id) => id !== hypothesisId).slice(0, bounded);
-  return loadNetworkForIds(supabase, [hypothesisId, ...ids]);
-}
-
-export async function loadNetwork(supabase: Db) {
-  const [objects, sources, everyLink] = await Promise.all([
-    readAll((from, to) =>
-      supabase
-        .from("knowledge_objects")
-        .select("id,type,title,content,origin,epistemic_status,institutional_status,source_id,occurred_on,details,updated_at")
-        .order("created_at", { ascending: false })
-        .order("id")
-        .range(from, to),
-    ),
-    readAll((from, to) =>
-      supabase
-        .from("sources")
-        .select("id,title,document_date,source_family,scope,classification,reference_code")
-        .order("created_at", { ascending: false })
-        .order("id")
-        .range(from, to),
-    ),
-    readAll((from, to) =>
-      supabase
-        .from("relationships")
-        .select("source_object_id,target_object_id,type,status,contradiction_type")
-        .order("created_at", { ascending: false })
-        .order("id")
-        .range(from, to),
-    ),
-  ]);
-  return buildNetwork(objects, sources, everyLink);
+  const selectedIds = ids.filter((id) => id !== hypothesisId).slice(0, bounded);
+  return {
+    ...(await loadNetworkForIds(supabase, [hypothesisId, ...selectedIds])),
+    embeddingUnavailable,
+  };
 }

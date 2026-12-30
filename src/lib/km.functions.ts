@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { describeAiFailure, localModel, modelLabel, runStructured } from "./ai.server";
+import { EmbeddingUnavailableError } from "./km-embeddings.server";
 import { extractedItemType, hasTestableTerms, initialEpistemicState, validIsoDate, verifiedExcerpt } from "./km";
 import { resolveStatements, stripItemNumbers, type StoredAnswer } from "./km-answer";
 import { stepFormats } from "./km-exchange";
@@ -21,10 +22,24 @@ import {
   shortlistRequest,
   shortlistSelection,
 } from "./km-prompts";
-import { loadCandidateNetwork, recordModelEvents } from "./km-read.server";
+import { embedKnowledgeObjects, loadCandidateNetwork, recordModelEvents } from "./km-read.server";
 
-type AiResult = { ok: true; summary: string } | { ok: false; error: string };
+type AiResult =
+  | { ok: true; summary: string; embeddingUnavailable?: boolean }
+  | { ok: false; error: string };
 
+async function tryEmbedKnowledgeObjects(
+  supabase: Parameters<typeof embedKnowledgeObjects>[0],
+  ids: string[],
+) {
+  try {
+    await embedKnowledgeObjects(supabase, ids);
+    return false;
+  } catch (error) {
+    if (!(error instanceof EmbeddingUnavailableError)) throw error;
+    return true;
+  }
+}
 
 export const extractFromSource = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -84,6 +99,10 @@ export const extractFromSource = createServerFn({ method: "POST" })
       .insert(rows)
       .select("id,title,epistemic_status");
     if (insertError) throw insertError;
+    const embeddingUnavailable = await tryEmbedKnowledgeObjects(
+      supabase,
+      inserted.map((o) => o.id),
+    );
     if (!source.document_date && documentDate) {
       const { error: dateError } = await supabase
         .from("sources")
@@ -107,14 +126,31 @@ export const extractFromSource = createServerFn({ method: "POST" })
     return {
       ok: true,
       summary: `${inserted.length} items extracted from “${source.title}”.${recordedAsClaims ? ` ${recordedAsClaims} proposed ${recordedAsClaims === 1 ? "explanation was" : "explanations were"} recorded as ${recordedAsClaims === 1 ? "a claim" : "claims"}: the source gave no mechanism or nothing that would prove ${recordedAsClaims === 1 ? "it" : "them"} wrong.` : ""}`,
+      embeddingUnavailable,
     };
   });
+
+export const storeKnowledgeEmbeddings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ ids: z.array(z.string().uuid()).max(100) }).parse(d))
+  .handler(async ({ data, context }) => ({
+    embeddingUnavailable: await tryEmbedKnowledgeObjects(context.supabase, data.ids),
+  }));
 
 export const discoverKnowledge = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<AiResult> => {
     const { supabase } = context;
-    const network = await loadCandidateNetwork(supabase, { limit: 400 });
+    const { data: activeHypotheses, error: hypothesisReadError } = await supabase
+      .from("knowledge_objects")
+      .select("title,content")
+      .eq("type", "hypothesis")
+      .in("epistemic_status", ["proposed", "under_investigation", "reopened", "contested", "unresolved"])
+      .order("updated_at", { ascending: false })
+      .limit(10);
+    if (hypothesisReadError) throw hypothesisReadError;
+    const focusText = activeHypotheses?.map((row) => `${row.title} ${row.content}`).join("\n");
+    const network = await loadCandidateNetwork(supabase, { limit: 400, query: focusText });
     const { kept } = visibleObjects(network, false);
     if (kept.length < 2) {
       return { ok: false, error: "Add at least two knowledge items before looking for connections." };
@@ -168,6 +204,7 @@ export const discoverKnowledge = createServerFn({ method: "POST" })
       note: string;
     }[] = [];
     let hypothesisCount = 0;
+    const hypothesisIds: string[] = [];
     // A generated hypothesis is kept only when it says how it works and what would prove it wrong.
     for (const h of parsed.hypotheses.filter((x) => hasTestableTerms(x)).slice(0, 3)) {
       const { data: created, error: hError } = await supabase
@@ -184,6 +221,7 @@ export const discoverKnowledge = createServerFn({ method: "POST" })
         .single();
       if (hError) throw hError;
       hypothesisCount += 1;
+      hypothesisIds.push(created.id);
       events.push({
         event_type: "hypothesis_proposed",
         actor: "model",
@@ -207,6 +245,9 @@ export const discoverKnowledge = createServerFn({ method: "POST" })
         });
       }
     }
+    const embeddingUnavailable =
+      network.embeddingUnavailable ||
+      (hypothesisIds.length > 0 && (await tryEmbedKnowledgeObjects(supabase, hypothesisIds)));
 
     if (relRows.length > 0) {
       const { error: insertError } = await supabase.from("relationships").insert(relRows);
@@ -230,10 +271,13 @@ export const discoverKnowledge = createServerFn({ method: "POST" })
     return {
       ok: true,
       summary: `${hypothesisCount} hypotheses and ${connectionCount} connections proposed for your review, from ${objects.length} of ${kept.length} items read.`,
+      embeddingUnavailable,
     };
   });
 
-type AskResult = { ok: true; id: string } | { ok: false; error: string };
+type AskResult =
+  | { ok: true; id: string; embeddingUnavailable: boolean }
+  | { ok: false; error: string };
 
 export const askQuestion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -357,7 +401,7 @@ export const askQuestion = createServerFn({ method: "POST" })
         object_title: data.question.slice(0, 200),
         note: `${chosen.length} items read${excluded ? `, ${excluded} restricted left out` : ""}`,
       }]);
-      return { ok: true, id: saved.id };
+      return { ok: true, id: saved.id, embeddingUnavailable: network.embeddingUnavailable };
     } catch (e) {
       if (e && typeof e === "object" && "code" in e && "details" in e) throw e;
       return { ok: false, error: describeAiFailure(e) };

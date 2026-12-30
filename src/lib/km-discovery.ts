@@ -1,4 +1,4 @@
-// Chooses which items discovery and answers read, from the whole network rather than the newest few.
+// Chooses which items discovery and answers read from a bounded candidate network.
 // Client-safe and deterministic.
 import { memoryOf } from "./km";
 import { expandKnowledgeNeighborhood, type GraphLink } from "./km-graph";

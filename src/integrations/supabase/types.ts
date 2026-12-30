@@ -1259,6 +1259,14 @@ export type Database = {
         Args: { _limit?: number; _query: string }
         Returns: { id: string; rank: number }[]
       }
+      search_knowledge_semantic: {
+        Args: { _embedding: string; _limit?: number }
+        Returns: { id: string; similarity: number }[]
+      }
+      set_knowledge_embeddings: {
+        Args: { _entries: Json }
+        Returns: number
+      }
       admin_list_tenants: {
         Args: {
           _limit: number
