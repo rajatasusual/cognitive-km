@@ -42,3 +42,7 @@ Open [http://localhost:8080](http://localhost:8080) in your browser.
 | `bun run build` | Builds production bundle |
 | `bun run lint` | Runs ESLint checks |
 | `bun run format` | Formats code with Prettier |
+
+## Database scaling
+
+Phase 1 PostgreSQL retrieval, vector-index preparation, and history partitioning are documented in [PostgreSQL Phase 1 scaling](docs/postgres-phase1.md).

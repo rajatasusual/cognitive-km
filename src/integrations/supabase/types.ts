@@ -519,6 +519,7 @@ export type Database = {
           context: string
           created_at: string
           details: NonNullable<Json>
+          embedding: string | null
           epistemic_status: string
           id: string
           institutional_status: string
@@ -537,6 +538,7 @@ export type Database = {
           context?: string
           created_at?: string
           details?: NonNullable<Json>
+          embedding?: string | null
           epistemic_status?: string
           id?: string
           institutional_status?: string
@@ -554,6 +556,7 @@ export type Database = {
           context?: string
           created_at?: string
           details?: NonNullable<Json>
+          embedding?: string | null
           epistemic_status?: string
           id?: string
           institutional_status?: string
