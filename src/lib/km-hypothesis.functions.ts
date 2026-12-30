@@ -11,7 +11,7 @@ import { scopeDefinitionSchema } from "./km-governance";
 import { chooseSuggestions, investigationFingerprint } from "./km-investigation";
 import { visibleObjects } from "./km-network";
 import { investigationKnowledge, investigationRequest, investigationSelection } from "./km-prompts";
-import { loadNetwork, NO_SERVER_KEY_MESSAGE, recordModelEvents, serverWriter } from "./km-read.server";
+import { loadHypothesisNetwork, NO_SERVER_KEY_MESSAGE, recordModelEvents, serverWriter } from "./km-read.server";
 
 type Outcome = { ok: true } | { ok: false; error: string };
 
@@ -99,10 +99,22 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
     // Reports are saved by the server only, so a person cannot write one by hand.
     const writer = serverWriter();
     if (!writer) return { ok: false, error: NO_SERVER_KEY_MESSAGE };
-    const network = await loadNetwork(supabase);
+    const { data: hypothesisRow, error: hypothesisError } = await supabase
+      .from("knowledge_objects")
+      .select("id,type,title,content,origin,epistemic_status,institutional_status,source_id,occurred_on,details,updated_at")
+      .eq("id", data.hypothesisId)
+      .eq("type", "hypothesis")
+      .maybeSingle();
+    if (hypothesisError) throw hypothesisError;
+    if (!hypothesisRow) return { ok: false, error: "That hypothesis no longer exists." };
+    const details = readHypothesisDetails(hypothesisRow.details);
+    const network = await loadHypothesisNetwork(
+      supabase,
+      data.hypothesisId,
+      [hypothesisRow.title, hypothesisRow.content, details.mechanism, ...details.assumptions, ...details.falsifiers, data.investigationScope ?? ""].join(" "),
+    );
     const hypothesis = network.objects.find((o) => o.id === data.hypothesisId && o.type === "hypothesis");
     if (!hypothesis) return { ok: false, error: "That hypothesis no longer exists." };
-    const details = readHypothesisDetails(hypothesis.details);
     const { kept, excluded } = visibleObjects(network, data.includeRestricted);
     const candidates = kept.filter((o) => o.id !== hypothesis.id);
     if (candidates.length === 0) return { ok: false, error: "There is no other knowledge to investigate against yet." };

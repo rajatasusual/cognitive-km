@@ -1210,6 +1210,14 @@ export type Database = {
     }
     Functions: {
       account_active: { Args: Record<PropertyKey, never>; Returns: boolean }
+      knowledge_neighborhood: {
+        Args: { _limit?: number; _max_depth?: number; _seed: string }
+        Returns: { id: string; depth: number }[]
+      }
+      search_knowledge_candidates: {
+        Args: { _limit?: number; _query: string }
+        Returns: { id: string; rank: number }[]
+      }
       admin_list_tenants: {
         Args: {
           _limit: number

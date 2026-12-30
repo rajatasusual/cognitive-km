@@ -21,7 +21,7 @@ import {
   shortlistRequest,
   shortlistSelection,
 } from "./km-prompts";
-import { loadNetwork, recordModelEvents } from "./km-read.server";
+import { loadCandidateNetwork, recordModelEvents } from "./km-read.server";
 
 type AiResult = { ok: true; summary: string } | { ok: false; error: string };
 
@@ -114,7 +114,7 @@ export const discoverKnowledge = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<AiResult> => {
     const { supabase } = context;
-    const network = await loadNetwork(supabase);
+    const network = await loadCandidateNetwork(supabase, { limit: 400 });
     const { kept } = visibleObjects(network, false);
     if (kept.length < 2) {
       return { ok: false, error: "Add at least two knowledge items before looking for connections." };
@@ -242,7 +242,10 @@ export const askQuestion = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<AskResult> => {
     const { supabase } = context;
-    const network = await loadNetwork(supabase);
+    const network = await loadCandidateNetwork(supabase, {
+      limit: 400,
+      query: data.question,
+    });
     const { sourceOf, dateOf } = network;
     const { kept, excluded } = visibleObjects(network, data.includeRestricted);
     if (kept.length === 0) {
