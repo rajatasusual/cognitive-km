@@ -21,11 +21,11 @@ export interface StepFormats {
  * returns a bare list of numbers, so neither gains from it.
  */
 const TOON_ALLOWED: Record<ExchangeStep, { send: boolean; reply: boolean }> = {
-  extraction: { send: false, reply: false },
-  shortlist: { send: false, reply: false },
-  discovery: { send: true, reply: true },
-  answer: { send: true, reply: true },
-  investigation: { send: true, reply: true },
+  extraction: { send: true, reply: false },
+  shortlist: { send: true, reply: false },
+  discovery: { send: true, reply: false },
+  answer: { send: true, reply: false },
+  investigation: { send: true, reply: false },
 };
 
 /** The format each step uses when nothing overrides it. Change only with measurements (docs/toon-measurements.md). */
