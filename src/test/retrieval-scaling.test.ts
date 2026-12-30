@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { readAll } from "@/lib/km-read.server";
+import type { Db } from "@/lib/km-read.server";
+import { loadCandidateNetwork, readAll } from "@/lib/km-read.server";
 
 describe("bounded knowledge reads", () => {
   it("accepts a result that exactly fills the limit", async () => {
@@ -23,5 +24,45 @@ describe("bounded knowledge reads", () => {
         3,
       ),
     ).rejects.toThrow("safe server limit");
+  });
+
+  it("passes large candidate ID sets through RPC bodies instead of PostgREST URL filters", async () => {
+    const ids = Array.from({ length: 400 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    const rpc = vi.fn(async (name: string, args: { _ids?: string[]; _query?: string; _limit?: number }) => {
+      if (name === "search_knowledge_candidates") {
+        return { data: ids.map((id) => ({ id, rank: 1 })), error: null };
+      }
+      if (name === "knowledge_objects_for_ids") {
+        return {
+          data: ids.map((id) => ({
+            id,
+            type: "claim",
+            title: "title",
+            content: "content",
+            origin: "human",
+            epistemic_status: "unverified",
+            institutional_status: "not_reviewed",
+            source_id: null,
+            occurred_on: null,
+            details: {},
+            updated_at: "2026-01-01T00:00:00Z",
+          })),
+          error: null,
+        };
+      }
+      if (name === "knowledge_relationships_for_objects") return { data: [], error: null };
+      throw new Error(`Unexpected RPC: ${name}`);
+    });
+    const from = vi.fn(() => {
+      throw new Error("Candidate retrieval must not use a URL-based list filter.");
+    });
+    const supabase = { rpc, from } as unknown as Db;
+
+    const network = await loadCandidateNetwork(supabase, { limit: 400, query: "question" });
+
+    expect(network.objects).toHaveLength(400);
+    expect(rpc).toHaveBeenCalledWith("knowledge_objects_for_ids", { _ids: ids });
+    expect(rpc).toHaveBeenCalledWith("knowledge_relationships_for_objects", { _ids: ids });
+    expect(from).not.toHaveBeenCalled();
   });
 });

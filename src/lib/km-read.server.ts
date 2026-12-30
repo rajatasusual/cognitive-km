@@ -62,11 +62,6 @@ export async function readAll<T>(
 
 const OBJECT_SELECT =
   "id,type,title,content,origin,epistemic_status,institutional_status,source_id,occurred_on,details,updated_at";
-const SOURCE_SELECT =
-  "id,title,document_date,source_family,scope,classification,reference_code";
-const LINK_SELECT =
-  "source_object_id,target_object_id,type,status,contradiction_type";
-
 interface RetrievedObject {
   id: string;
   type: string;
@@ -81,24 +76,23 @@ interface RetrievedObject {
   updated_at: string;
 }
 
-async function networkAroundObjects(supabase: Db, objects: RetrievedObject[]) {
-  const sourceIds = [...new Set(objects.map((o) => o.source_id).filter((id): id is string => !!id))];
-  const objectIds = objects.map((o) => o.id);
+async function loadNetworkForIds(supabase: Db, ids: string[]) {
+  if (ids.length === 0) return buildNetwork([], [], []);
+  const { data: objects, error: objectError } = await supabase.rpc("knowledge_objects_for_ids", {
+    _ids: ids,
+  });
+  if (objectError) throw objectError;
+  const objectRows: RetrievedObject[] = objects ?? [];
+  const sourceIds = [...new Set(objectRows.map((o) => o.source_id).filter((id): id is string => !!id))];
   const [sources, everyLink] = await Promise.all([
     sourceIds.length
-      ? supabase.from("sources").select(SOURCE_SELECT).in("id", sourceIds)
+      ? supabase.rpc("knowledge_sources_for_ids", { _ids: sourceIds })
       : Promise.resolve({ data: [] as Tables<"sources">[], error: null }),
-    objectIds.length
-      ? supabase
-          .from("relationships")
-          .select(LINK_SELECT)
-          .or(`source_object_id.in.(${objectIds.join(",")}),target_object_id.in.(${objectIds.join(",")})`)
-          .limit(4000)
-      : Promise.resolve({ data: [] as Tables<"relationships">[], error: null }),
+    supabase.rpc("knowledge_relationships_for_objects", { _ids: objectRows.map((o) => o.id) }),
   ]);
   if (sources.error) throw sources.error;
   if (everyLink.error) throw everyLink.error;
-  return buildNetwork(objects, sources.data ?? [], everyLink.data ?? []);
+  return buildNetwork(objectRows, sources.data ?? [], everyLink.data ?? []);
 }
 
 /** A bounded candidate pool for discovery and shortlisting; it never reads the whole network. */
@@ -121,7 +115,7 @@ export async function loadCandidateNetwork(
   if (fetchIds.length < limit) {
     const { data: recent, error: recentError } = await supabase
       .from("knowledge_objects")
-      .select(OBJECT_SELECT)
+      .select("id")
       .order("updated_at", { ascending: false })
       .order("id")
       .limit(limit);
@@ -135,21 +129,7 @@ export async function loadCandidateNetwork(
     }
   }
 
-  const { data: objects, error } = fetchIds.length
-    ? await supabase
-        .from("knowledge_objects")
-        .select(OBJECT_SELECT)
-        .in("id", fetchIds)
-        .order("updated_at", { ascending: false })
-        .order("id")
-    : await supabase
-        .from("knowledge_objects")
-        .select(OBJECT_SELECT)
-        .order("updated_at", { ascending: false })
-        .order("id")
-        .limit(limit);
-  if (error) throw error;
-  return networkAroundObjects(supabase, objects ?? []);
+  return loadNetworkForIds(supabase, fetchIds);
 }
 
 /** A bounded two-hop graph pool for one hypothesis, with SQL-ranked text fallback in the application. */
@@ -180,12 +160,7 @@ export async function loadHypothesisNetwork(
     }
   }
   ids = ids.filter((id) => id !== hypothesisId).slice(0, bounded);
-  const { data: objects, error } = await supabase
-    .from("knowledge_objects")
-    .select(OBJECT_SELECT)
-    .in("id", [hypothesisId, ...ids]);
-  if (error) throw error;
-  return networkAroundObjects(supabase, objects ?? []);
+  return loadNetworkForIds(supabase, [hypothesisId, ...ids]);
 }
 
 export async function loadNetwork(supabase: Db) {

@@ -1210,9 +1210,47 @@ export type Database = {
     }
     Functions: {
       account_active: { Args: Record<PropertyKey, never>; Returns: boolean }
+      knowledge_objects_for_ids: {
+        Args: { _ids: string[] }
+        Returns: {
+          content: string
+          details: Json
+          epistemic_status: string
+          id: string
+          institutional_status: string
+          occurred_on: string | null
+          origin: string
+          source_id: string | null
+          title: string
+          type: string
+          updated_at: string
+        }[]
+      }
       knowledge_neighborhood: {
         Args: { _limit?: number; _max_depth?: number; _seed: string }
         Returns: { id: string; depth: number }[]
+      }
+      knowledge_relationships_for_objects: {
+        Args: { _ids: string[] }
+        Returns: {
+          contradiction_type: string | null
+          source_object_id: string
+          status: string
+          target_object_id: string
+          type: string
+        }[]
+      }
+      knowledge_sources_for_ids: {
+        Args: { _ids: string[] }
+        Returns: {
+          classification: string | null
+          document_date: string | null
+          id: string
+          reference_code: string | null
+          scope: string | null
+          source_family: string | null
+          title: string
+        }[]
       }
       search_knowledge_candidates: {
         Args: { _limit?: number; _query: string }
