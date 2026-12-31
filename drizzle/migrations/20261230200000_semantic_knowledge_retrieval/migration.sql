@@ -74,6 +74,9 @@ $$;
 
 REVOKE ALL ON FUNCTION public.search_knowledge_semantic(extensions.vector, integer) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.set_knowledge_embeddings(jsonb) FROM PUBLIC, anon;
+-- The earlier governance migration limits direct updates to an explicit column list.
+-- Keep that restriction and allow this invoker RPC to write only the embedding column.
+GRANT UPDATE (embedding) ON TABLE public.knowledge_objects TO authenticated;
 GRANT USAGE ON SCHEMA extensions TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.search_knowledge_semantic(extensions.vector, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_knowledge_embeddings(jsonb) TO authenticated, service_role;

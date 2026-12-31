@@ -54,5 +54,8 @@ DROP POLICY IF EXISTS "Owners finish their investigations" ON public.hypothesis_
 DROP POLICY IF EXISTS "Owners record their investigation evidence" ON public.hypothesis_investigation_evidence;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.hypothesis_investigations FROM authenticated, anon;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.hypothesis_investigation_evidence FROM authenticated, anon;
+-- The core migration granted service_role ALL; revoke that first so the following
+-- grants actually limit it to the operations used by the server writer.
+REVOKE ALL ON public.hypothesis_investigations, public.hypothesis_investigation_evidence FROM service_role;
 GRANT SELECT, INSERT, UPDATE ON public.hypothesis_investigations TO service_role;
 GRANT SELECT, INSERT ON public.hypothesis_investigation_evidence TO service_role;
