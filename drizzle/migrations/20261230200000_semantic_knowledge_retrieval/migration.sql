@@ -49,7 +49,11 @@ AS $$
 DECLARE
   changed integer;
 BEGIN
-  IF _entries IS NULL OR jsonb_typeof(_entries) <> 'array' OR jsonb_array_length(_entries) > 100 THEN
+  IF _entries IS NULL OR jsonb_typeof(_entries) <> 'array' THEN
+    RAISE EXCEPTION 'Expected an array of at most 100 knowledge embeddings';
+  END IF;
+
+  IF jsonb_array_length(_entries) > 100 THEN
     RAISE EXCEPTION 'Expected at most 100 knowledge embeddings';
   END IF;
 

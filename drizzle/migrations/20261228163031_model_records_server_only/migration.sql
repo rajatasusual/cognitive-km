@@ -14,12 +14,16 @@ BEGIN
   END IF;
   IF current_user = 'service_role' THEN
     -- Only the server, which ran the model, may attribute an entry to it.
-    IF NEW.actor NOT IN ('user', 'model') THEN
+    IF NEW.actor IS DISTINCT FROM 'user' AND NEW.actor IS DISTINCT FROM 'model' THEN
       RAISE EXCEPTION 'A history entry is made by a person or by the model.' USING ERRCODE = 'KM001';
     END IF;
-    IF NEW.actor <> 'model' THEN NEW.model := NULL; END IF;
+    IF NEW.actor IS DISTINCT FROM 'model' THEN NEW.model := NULL; END IF;
   ELSE
     -- A person's own session can only ever speak for that person.
+    IF current_user = 'anon' OR auth.uid() IS NULL THEN
+      RAISE EXCEPTION 'Sign in before adding a history entry.' USING ERRCODE = 'KM001';
+    END IF;
+    NEW.user_id := auth.uid();
     NEW.actor := 'user';
     NEW.model := NULL;
   END IF;
