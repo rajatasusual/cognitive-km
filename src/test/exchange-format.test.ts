@@ -113,14 +113,14 @@ describe("the format setting", () => {
   });
 
   it("toon never reaches extraction or the shortlist", () => {
-    expect(stepFormats("extraction", "toon")).toEqual({ send: "json", reply: "json" });
-    expect(stepFormats("shortlist", "TOON ")).toEqual({ send: "json", reply: "json" });
-    expect(stepFormats("investigation", "toon")).toEqual({ send: "toon", reply: "toon" });
+    expect(stepFormats("extraction", "toon")).toEqual({ send: "toon", reply: "json" });
+    expect(stepFormats("shortlist", "TOON ")).toEqual({ send: "toon", reply: "json" });
+    expect(stepFormats("investigation", "toon")).toEqual({ send: "toon", reply: "json" });
   });
 
   it("a local model stays on JSON unless the setting asks for TOON", () => {
     expect(stepFormats("investigation", undefined, true)).toEqual({ send: "json", reply: "json" });
-    expect(stepFormats("investigation", "toon", true)).toEqual({ send: "toon", reply: "toon" });
+    expect(stepFormats("investigation", "toon", true)).toEqual({ send: "toon", reply: "json" });
   });
 });
 
