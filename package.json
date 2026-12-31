@@ -12,6 +12,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:hosted": "vitest run --config vitest.hosted.config.ts",
+    "typecheck:hosted": "tsc --noEmit -p tsconfig.hosted.json",
     "test:watch": "vitest",
     "embeddings:backfill": "bun scripts/backfill-embeddings.ts"
   },

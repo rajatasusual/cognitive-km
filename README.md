@@ -38,6 +38,8 @@ Open [http://localhost:8080](http://localhost:8080) in your browser.
 | :--- | :--- |
 | `bun dev` | Starts Vite dev server with hot reload |
 | `bun test` | Runs the test suite via Vitest |
+| `bun run test:hosted` | Runs hosted Supabase integration tests (see docs) |
+| `bun run typecheck:hosted` | Type-checks the hosted integration suite |
 | `bun run test:watch` | Runs Vitest in watch mode |
 | `bun run build` | Builds production bundle |
 | `bun run lint` | Runs ESLint checks |
@@ -46,3 +48,5 @@ Open [http://localhost:8080](http://localhost:8080) in your browser.
 ## Database scaling
 
 Phase 1 PostgreSQL retrieval, vector-index preparation, and history partitioning are documented in [PostgreSQL Phase 1 scaling](docs/postgres-phase1.md).
+
+The opt-in hosted Supabase integration suite and its isolated-project safeguards are documented in [Hosted Supabase integration tests](docs/hosted-supabase-tests.md).
