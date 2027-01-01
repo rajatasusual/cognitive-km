@@ -25,7 +25,7 @@ function refusal(error: { code?: string; message?: string } | null): string | nu
 
 export const transitionHypothesisState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         hypothesisId: z.string().uuid(),
@@ -62,7 +62,7 @@ export const transitionHypothesisState = createServerFn({ method: "POST" })
 
 export const reviseScope = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z.object({ hypothesisId: z.string().uuid(), scope: z.unknown(), rationale: z.string().max(2000) }).parse(d),
   )
   .handler(async ({ data, context }): Promise<Outcome> => {
@@ -86,7 +86,7 @@ type InvestigateResult =
 
 export const investigateHypothesis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         hypothesisId: z.string().uuid(),

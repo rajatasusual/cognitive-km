@@ -99,7 +99,7 @@ export interface TenantListRow {
 
 export const listTenants = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ q: text(80).default(""), status: text(20).default(""), page, pageSize: z.number().int().min(1).max(500).default(PAGE_SIZE) }).parse(d))
+  .validator((d) => z.object({ q: text(80).default(""), status: text(20).default(""), page, pageSize: z.number().int().min(1).max(500).default(PAGE_SIZE) }).parse(d))
   .handler(async ({ data, context }): Promise<{ rows: TenantListRow[]; total: number }> => {
     await guard(context, "tenant.view.platform", null, "List organisations");
     const rows = must(
@@ -134,7 +134,7 @@ export interface TenantDetail {
 
 export const getTenant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: uuid }).parse(d))
+  .validator((d) => z.object({ id: uuid }).parse(d))
   .handler(async ({ data, context }): Promise<TenantDetail | null> => {
     await guard(context, "tenant.view.platform", null, "Open an organisation");
     const d = db();
@@ -173,7 +173,7 @@ const adminInput = z.object({ email: text(254), fullName: text(120).default(""),
 
 export const createTenant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         details: tenantDetailsSchema,
@@ -227,7 +227,7 @@ export const createTenant = createServerFn({ method: "POST" })
 
 export const updateTenant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: uuid, details: tenantDetailsSchema, settings: tenantSettingsSchema, governance: tenantGovernanceSchema }).parse(d))
+  .validator((d) => z.object({ id: uuid, details: tenantDetailsSchema, settings: tenantSettingsSchema, governance: tenantGovernanceSchema }).parse(d))
   .handler(({ data, context }) =>
     attempt(async () => {
       const { actor, tenant } = await guard(context, "tenant.update.platform", data.id, "Edit an organisation");
@@ -253,7 +253,7 @@ export const updateTenant = createServerFn({ method: "POST" })
 
 export const setTenantStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: uuid, status: z.enum(["active", "suspended", "archived"]), confirmed: z.literal(true) }).parse(d))
+  .validator((d) => z.object({ id: uuid, status: z.enum(["active", "suspended", "archived"]), confirmed: z.literal(true) }).parse(d))
   .handler(({ data, context }) =>
     attempt(async () => {
       const d = db();
@@ -284,7 +284,7 @@ export const setTenantStatus = createServerFn({ method: "POST" })
 
 export const assignTenantAdmin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tenantId: uuid, email: text(254), fullName: text(120).default("") }).parse(d))
+  .validator((d) => z.object({ tenantId: uuid, email: text(254), fullName: text(120).default("") }).parse(d))
   .handler(({ data, context }) =>
     attempt(async () => {
       const { actor, tenant } = await guard(context, "tenant.update.platform", data.tenantId, "Assign an organisation Admin");
@@ -301,7 +301,7 @@ export type { DirectoryUser };
 
 export const listUsers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z.object({ tenantId: uuid.nullable().default(null), q: text(80).default(""), status: text(20).default(""), roleId: uuid.nullable().default(null), page, pageSize: z.number().int().min(1).max(500).default(PAGE_SIZE) }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -320,7 +320,7 @@ export interface InvitationRow {
 
 export const listInvitations = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tenantId: uuid }).parse(d))
+  .validator((d) => z.object({ tenantId: uuid }).parse(d))
   .handler(async ({ data, context }): Promise<InvitationRow[]> => {
     await guard(context, "user.view.tenant", data.tenantId, "List invitations");
     const rows = must(
@@ -331,7 +331,7 @@ export const listInvitations = createServerFn({ method: "POST" })
 
 export const inviteUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tenantId: uuid, email: text(254), fullName: text(120).default(""), designation: text(120).default(""), department: text(120).default(""), roleId: uuid }).parse(d))
+  .validator((d) => z.object({ tenantId: uuid, email: text(254), fullName: text(120).default(""), designation: text(120).default(""), department: text(120).default(""), roleId: uuid }).parse(d))
   .handler(({ data, context }) =>
     attempt(async () => {
       const { actor, tenant } = await guard(context, "user.manage.tenant", data.tenantId, "Invite a person");
@@ -344,7 +344,7 @@ export const inviteUser = createServerFn({ method: "POST" })
 
 export const revokeInvitation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tenantId: uuid, id: uuid }).parse(d))
+  .validator((d) => z.object({ tenantId: uuid, id: uuid }).parse(d))
   .handler(({ data, context }) =>
     attempt(async () => {
       const { actor, tenant } = await guard(context, ["user.manage.tenant", "tenant.update.platform"], data.tenantId, "Withdraw an invitation");
@@ -360,7 +360,7 @@ export const revokeInvitation = createServerFn({ method: "POST" })
 
 export const updateMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tenantId: uuid, userId: uuid, roleId: uuid, designation: text(120), department: text(120) }).parse(d))
+  .validator((d) => z.object({ tenantId: uuid, userId: uuid, roleId: uuid, designation: text(120), department: text(120) }).parse(d))
   .handler(({ data, context }) =>
     attempt(async () => {
       const { actor, tenant } = await guard(context, "user.manage.tenant", data.tenantId, "Edit a person");
@@ -399,7 +399,7 @@ export const updateMember = createServerFn({ method: "POST" })
 
 export const setMemberStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tenantId: uuid, userId: uuid, status: z.enum(MEMBER_STATUSES), confirmed: z.literal(true) }).parse(d))
+  .validator((d) => z.object({ tenantId: uuid, userId: uuid, status: z.enum(MEMBER_STATUSES), confirmed: z.literal(true) }).parse(d))
   .handler(({ data, context }) =>
     attempt(async () => {
       const { actor, tenant } = await guard(context, "user.manage.tenant", data.tenantId, `Set a person to ${data.status}`);
@@ -427,7 +427,7 @@ export const setMemberStatus = createServerFn({ method: "POST" })
 
 export const setAccountStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ userId: uuid, status: z.enum(MEMBER_STATUSES), confirmed: z.literal(true) }).parse(d))
+  .validator((d) => z.object({ userId: uuid, status: z.enum(MEMBER_STATUSES), confirmed: z.literal(true) }).parse(d))
   .handler(({ data, context }) =>
     attempt(async () => {
       const { actor } = await guard(context, "user.manage.platform", null, `Set an account to ${data.status}`);
@@ -477,7 +477,7 @@ export interface PermissionRow {
 
 export const listRoles = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tenantId: uuid.nullable().default(null) }).parse(d))
+  .validator((d) => z.object({ tenantId: uuid.nullable().default(null) }).parse(d))
   .handler(async ({ data, context }): Promise<{ roles: RoleRow[]; permissions: PermissionRow[] }> => {
     const { granted } = await guard(context, data.tenantId ? ["user.view.tenant", "role.view.platform"] : "role.view.platform", data.tenantId, "List roles");
     const platform = granted === "role.view.platform";
@@ -502,7 +502,7 @@ export const listRoles = createServerFn({ method: "POST" })
 
 export const saveRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         id: uuid.nullable(),
@@ -602,7 +602,7 @@ export type TenantOptions = Record<"members" | "teams" | "programmes" | "engagem
 
 export const tenantOptions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tenantId: uuid }).parse(d))
+  .validator((d) => z.object({ tenantId: uuid }).parse(d))
   .handler(async ({ data, context }): Promise<TenantOptions> => {
     await guard(context, "dashboard.view.tenant", data.tenantId, "Read organisation lists");
     const d = db();
@@ -622,7 +622,7 @@ const cell = (v: unknown): Cell => (typeof v === "string" || typeof v === "numbe
 
 export const listRecords = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ entity: entityKey, tenantId: uuid, q: text(80).default(""), status: text(20).default(""), page }).parse(d))
+  .validator((d) => z.object({ entity: entityKey, tenantId: uuid, q: text(80).default(""), status: text(20).default(""), page }).parse(d))
   .handler(async ({ data, context }): Promise<{ rows: Row[]; total: number }> => {
     const def = entityDef(data.entity);
     await guard(context, def.viewPermission, data.tenantId, `List ${def.plural.toLowerCase()}`);
@@ -665,7 +665,7 @@ async function assertInTenant(tenantId: string, ref: string, ids: string[], labe
 
 export const saveRecord = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ entity: entityKey, tenantId: uuid, id: uuid.nullable(), values: z.record(z.string(), z.unknown()) }).parse(d))
+  .validator((d) => z.object({ entity: entityKey, tenantId: uuid, id: uuid.nullable(), values: z.record(z.string(), z.unknown()) }).parse(d))
   .handler(({ data, context }) =>
     attempt(async () => {
       const def = entityDef(data.entity);
@@ -718,7 +718,7 @@ export const saveRecord = createServerFn({ method: "POST" })
 
 export const setRecordStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ entity: entityKey, tenantId: uuid, id: uuid, status: text(20), confirmed: z.literal(true) }).parse(d))
+  .validator((d) => z.object({ entity: entityKey, tenantId: uuid, id: uuid, status: text(20), confirmed: z.literal(true) }).parse(d))
   .handler(({ data, context }) =>
     attempt(async () => {
       const def = entityDef(data.entity);
@@ -746,7 +746,7 @@ export const setRecordStatus = createServerFn({ method: "POST" })
 
 export const tenantDashboard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tenantId: uuid }).parse(d))
+  .validator((d) => z.object({ tenantId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     await guard(context, "dashboard.view.tenant", data.tenantId, "Open the organisation dashboard");
     const raw = must(await db().rpc("admin_tenant_metrics", { _tenant: data.tenantId })) as Record<string, unknown>;
@@ -762,7 +762,7 @@ export type { AuditRow };
 
 export const listAudit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         scope: z.enum(["platform", "tenant"]),
