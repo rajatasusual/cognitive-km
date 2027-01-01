@@ -59,7 +59,7 @@ export const getMyAccess = createServerFn({ method: "POST" })
 
 export const platformDashboard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tenantId: uuid.nullable().default(null), from: day, to: day }).parse(d))
+  .validator((d) => z.object({ tenantId: uuid.nullable().default(null), from: day, to: day }).parse(d))
   .handler(async ({ data, context }) => {
     await guard(context, "tenant.view.platform", null, "Open the platform dashboard");
     const metrics = numbers(must(await db().rpc("admin_platform_metrics")));

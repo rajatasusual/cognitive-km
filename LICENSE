@@ -1,24 +1,38 @@
-# COGNITIVE-KM LIMITED USE LICENSE
+COGNITIVE-KM LIMITED USE LICENSE
 
-Copyright (c) 2026 rajatasusual <krajat4@gmail.com>
+Copyright (c) 2026 rajatasusual krajat4@gmail.com
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to clone, fork, inspect, modify, and run the Software for personal, educational, research, and internal evaluation purposes, subject to the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to clone, fork, inspect, and run the Software for personal, educational, research, and internal evaluation purposes, subject to the following conditions:
+1. Mandatory Attribution and Credit
 
-### 1. Mandatory Attribution and Credit
-The above copyright notice, this permission notice, and explicit credit to the original author (rajatasusual <krajat4@gmail.com>) must be retained and prominently displayed in:
+The above copyright notice, this permission notice, and explicit credit to the original author must be retained and prominently displayed in:
 a) All copies, forks, mirrors, and substantial portions of the Software;
-b) Any public repository, website, documentation, or user interface derived from or incorporating the Software.
+b) Any public repository, website, documentation, or user interface ("About" screen, footer, or credits page) derived from or incorporating the Software.
+Required Credit Format:
+Powered by Cognitive KM — Created by rajatasusual (krajat4@gmail.com)
 
-### 2. Mandatory Notification of Modifications
-If you modify, adapt, extend, or create derivative works based upon this Software (including any changes pushed to a public or private fork, branch, or secondary repository), you must:
-a) Send written notification via email to krajat4@gmail.com prior to or concurrently with distributing, deploying, or publishing the modified version;
-b) Include in the notification: your name/handle, the repository URL, a brief summary of the modifications, and the intended purpose or deployment.
+2. Mandatory Notification of Public Modifications
 
-### 3. Commercial Use Restrictions
-Commercial use, hosting of the Software as a paid service, sublicensing, or selling copies of the Software is strictly prohibited without prior written permission from the copyright holder.
+You may modify the Software privately for your own permitted uses. However, if you publicly distribute, deploy, host, or publish any modified, adapted, or derivative version of the Software (including pushing changes to a public fork or secondary public repository), you must:
+a) Send written notification via email to krajat4@gmail.com prior to or concurrently with making the modified version publicly available;
+b) Include in the notification:
+• Your name or GitHub handle
+• The URL of the public repository or live deployment
+• A brief summary of your modifications
+• The intended purpose of the deployment
 
-### 4. No Endorsement
-The name of the author may not be used to endorse or promote products derived from this Software without specific prior written permission.
+3. Commercial Use Restrictions
 
-### 5. Disclaimer of Warranty & Limitation of Liability
+Commercial use, hosting of the Software (or any derivative work) as a paid or ad-supported service, sublicensing, or selling copies of the Software is strictly prohibited without prior written permission from the copyright holder.
+
+4. Termination
+
+Any failure to comply with the conditions of this License automatically terminates your rights under this License. Upon termination, you must immediately cease all use, distribution, and hosting of the Software and destroy all copies in your possession.
+
+5. No Endorsement
+
+The name or handle of the copyright holder may not be used to endorse or promote products or services derived from this Software without specific prior written permission.
+
+6. Disclaimer of Warranty & Limitation of Liability
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
