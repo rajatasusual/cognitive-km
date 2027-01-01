@@ -21,11 +21,21 @@ export interface RegisterEntry {
 }
 
 const TEXT_EXT = ["md", "markdown", "txt", "csv", "json", "log"];
-export const ACCEPTED = ".zip,.docx,.pdf,.xlsx,.csv,.md,.markdown,.txt,.json";
+export const ACCEPTED = ".zip,.docx,.pdf,.pptx,.xlsx,.csv,.md,.markdown,.txt,.json";
+export const DOCLING_MIME_TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
 
 export function extOf(name: string): string {
   const i = name.lastIndexOf(".");
   return i < 0 ? "" : name.slice(i + 1).toLowerCase();
+}
+
+export function isDoclingFile(name: string): boolean {
+  return Object.hasOwn(DOCLING_MIME_TYPES, extOf(name));
 }
 
 export function baseName(path: string): string {
@@ -83,7 +93,9 @@ async function parseBytes(path: string, bytes: Uint8Array): Promise<ParsedFile> 
             s.data
               .map((row) =>
                 row
-                  .map((c) => (c instanceof Date ? c.toISOString().slice(0, 10) : c === null ? "" : String(c)))
+                  .map((c) =>
+                    c instanceof Date ? c.toISOString().slice(0, 10) : c === null ? "" : String(c),
+                  )
                   .join(" | "),
               )
               .join("\n"),
@@ -107,7 +119,9 @@ export async function readFiles(files: readonly File[]): Promise<ParsedFile[]> {
       const JSZip = (await import("jszip")).default;
       const zip = await JSZip.loadAsync(bytes);
       const entries = Object.values(zip.files)
-        .filter((e) => !e.dir && !e.name.startsWith("__MACOSX") && !baseName(e.name).startsWith("."))
+        .filter(
+          (e) => !e.dir && !e.name.startsWith("__MACOSX") && !baseName(e.name).startsWith("."),
+        )
         .sort((a, b) => a.name.localeCompare(b.name));
       for (const entry of entries) {
         out.push(await parseBytes(entry.name, await entry.async("uint8array")));
@@ -171,7 +185,12 @@ export function parseSourceRegister(text: string): RegisterEntry[] | null {
 }
 
 function tokens(s: string): Set<string> {
-  return new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 0));
+  return new Set(
+    s
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length > 0),
+  );
 }
 
 /** A register entry describes a file when every word of its name appears in the file's name or title. */
@@ -225,7 +244,10 @@ export function titleOf(file: ParsedFile): string {
     const first = (file.text.split("\n").find((l) => l.trim()) ?? "").replace(/^#+\s*/, "").trim();
     if (first.length >= 4 && first.length <= 120) return first;
   }
-  return file.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim();
+  return file.name
+    .replace(/\.[^.]+$/, "")
+    .replace(/[_]+/g, " ")
+    .trim();
 }
 
 /** Numbered questions in a reference file of test prompts. */
