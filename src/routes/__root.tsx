@@ -9,10 +9,29 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { toast } from "sonner";
 
 import appCss from "../styles.css?url";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
+
+interface NotificationMeta {
+  title: string;
+  body?: string;
+  icon?: string;
+  onlyWhenHidden?: boolean;
+  /** Optional route path to navigate to when the notification is clicked */
+  navigateTo?: string;
+}
+
+declare module "@tanstack/react-query" {
+  interface Register {
+    mutationMeta: {
+      notifyOnSuccess?: NotificationMeta | ((data: unknown) => NotificationMeta);
+      notifyOnError?: NotificationMeta | ((error: Error) => NotificationMeta);
+    };
+  }
+}
 
 function NotFoundComponent() {
   return (
@@ -71,19 +90,58 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+function triggerBrowserNotification(
+  config: NotificationMeta,
+  onNavigate?: (to: string) => void,
+  isError = false
+) {
+  if (typeof window === "undefined") return;
+
+  const isHidden = document.visibilityState === "hidden";
+  const canBrowserNotify = "Notification" in window && Notification.permission === "granted";
+
+  // If this notification is meant only for background tabs and the user is actively looking at the app, let BackgroundTasks handle in-app UI
+  if (config.onlyWhenHidden && !isHidden) return;
+
+  if (canBrowserNotify) {
+    const notification = new Notification(config.title, {
+      body: config.body,
+      icon: config.icon ?? "/favicon.ico",
+    });
+
+    notification.onclick = () => {
+      window.focus();
+      if (config.navigateTo && onNavigate) {
+        onNavigate(config.navigateTo);
+      }
+      notification.close();
+    };
+    return;
+  }
+
+  // Fallback toast only if not restricted to hidden tabs
+  if (!config.onlyWhenHidden) {
+    const toastFn = isError ? toast.error : toast.success;
+    toastFn(config.title, { description: config.body });
+  }
+}
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Cognitive KM" },
-      { name: "description", content: "An evidence-grounded workspace that captures, connects and challenges what you know." },
+      {
+        name: "description",
+        content: "An evidence-grounded workspace that captures, connects and challenges what you know.",
+      },
       { name: "author", content: "Cognitive KM" },
       { property: "og:title", content: "Cognitive KM" },
-      { property: "og:description", content: "An evidence-grounded workspace that captures, connects and challenges what you know." },
+      {
+        property: "og:description",
+        content: "An evidence-grounded workspace that captures, connects and challenges what you know.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -119,6 +177,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 
+  // Supabase auth listener
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
@@ -128,6 +187,45 @@ function RootComponent() {
     return () => data.subscription.unsubscribe();
   }, [router, queryClient]);
 
+  // Attach global MutationCache notification handlers
+    // Attach global MutationCache notification handlers
+  useEffect(() => {
+    const mutationCache = queryClient.getMutationCache();
+    const prevOnSuccess = mutationCache.config.onSuccess;
+    const prevOnError = mutationCache.config.onError;
+
+    const navigate = (to: string) => {
+      void router.navigate({ to });
+    };
+
+    mutationCache.config.onSuccess = (data, variables, onMutateResult, mutation, context) => {
+      prevOnSuccess?.(data, variables, onMutateResult, mutation, context);
+
+      const notifyConfig = mutation.meta?.notifyOnSuccess;
+      if (!notifyConfig) return;
+
+      const resolved =
+        typeof notifyConfig === "function" ? notifyConfig(data) : notifyConfig;
+      triggerBrowserNotification(resolved, navigate, false);
+    };
+
+    mutationCache.config.onError = (error, variables, onMutateResult, mutation, context) => {
+      prevOnError?.(error, variables, onMutateResult, mutation, context);
+
+      const notifyConfig = mutation.meta?.notifyOnError;
+      if (!notifyConfig) return;
+
+      const resolved =
+        typeof notifyConfig === "function" ? notifyConfig(error) : notifyConfig;
+      triggerBrowserNotification(resolved, navigate, true);
+    };
+
+    return () => {
+      mutationCache.config.onSuccess = prevOnSuccess;
+      mutationCache.config.onError = prevOnError;
+    };
+  }, [queryClient, router]);
+
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
@@ -136,3 +234,4 @@ function RootComponent() {
     </QueryClientProvider>
   );
 }
+
