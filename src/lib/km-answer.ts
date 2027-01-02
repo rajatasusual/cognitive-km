@@ -1,4 +1,4 @@
-// Shape of a saved answer, and the rule that every finding must rest on recorded items.
+// Shape of a saved answer, with citation status kept separate from item existence.
 import { z } from "zod";
 
 export const ANSWER_PARTS = [
@@ -25,6 +25,8 @@ const statement = z.object({
   text: z.string(),
   label: z.string().catch(""),
   item_ids: z.array(z.string()).catch([]),
+  unverified_item_ids: z.array(z.string()).catch([]),
+  proposal_item_ids: z.array(z.string()).catch([]),
   unsupported: z.boolean().catch(false),
   /** How far the statement applies to the context the question asked about. Empty on older answers. */
   applicability: z.string().catch(""),
@@ -37,11 +39,13 @@ const item = z.object({
   type: z.string(),
   date: z.string().nullable().catch(null),
   source_title: z.string().nullable().catch(null),
+  origin: z.string().catch("unknown"),
 });
 export type AnswerItem = z.infer<typeof item>;
 
 const storedAnswer = z.object({
   summary: z.string().catch(""),
+  summary_item_ids: z.array(z.string()).catch([]),
   parts: z.record(z.string(), z.array(statement)).catch({}),
   items: z.array(item).catch([]),
   proposals: z
@@ -77,7 +81,7 @@ export function readStoredAnswer(json: unknown): StoredAnswer {
   const parsed = storedAnswer.safeParse(json);
   return parsed.success
     ? parsed.data
-    : { summary: "", parts: {}, items: [], proposals: { connections: [], hypotheses: [] } };
+    : { summary: "", summary_item_ids: [], parts: {}, items: [], proposals: { connections: [], hypotheses: [] } };
 }
 
 /** Reference numbers belong to one request; they mean nothing to a reader and are removed from prose. */
@@ -89,25 +93,33 @@ export function stripItemNumbers(text: string): string {
 }
 
 /**
- * Turns the model's numbered references into real item ids. References to items that were
- * not supplied are dropped, and a statement left with none is marked unsupported so it is
- * never shown as a finding.
+ * Resolves the model's numbered references only after citation support was checked. Missing
+ * references are dropped; unsupported and generated references remain separately labelled.
  */
 export function resolveStatements(
   raw: readonly { text: string; label: string; items: readonly number[]; applies?: string }[],
   idOf: (n: number) => string | undefined,
+  verifiedItems: ReadonlySet<number>,
+  generatedItems: ReadonlySet<number>,
 ): AnswerStatement[] {
   return raw
     .filter((s) => s.text.trim().length > 0)
     .map((s) => {
-      const ids = [...new Set(s.items.map(idOf).filter((id): id is string => typeof id === "string"))];
+      const numbers = [...new Set(s.items)];
+      const valid = numbers
+        .map((n) => ({ n, id: idOf(n) }))
+        .filter((c): c is { n: number; id: string } => typeof c.id === "string");
+      const ids = (set: (n: number) => boolean) => valid.filter(({ n }) => set(n)).map(({ id }) => id);
+      const supportedIds = ids((n) => verifiedItems.has(n) && !generatedItems.has(n));
       return {
         text: stripItemNumbers(s.text),
         label: s.label.trim(),
-        item_ids: ids,
-        unsupported: ids.length === 0,
+        item_ids: supportedIds,
+        unverified_item_ids: ids((n) => !verifiedItems.has(n) && !generatedItems.has(n)),
+        proposal_item_ids: ids((n) => generatedItems.has(n)),
+        unsupported: supportedIds.length === 0,
         // A statement with nothing behind it makes no claim about where it applies.
-        applicability: ids.length === 0 ? "" : (s.applies ?? ""),
+        applicability: supportedIds.length === 0 ? "" : (s.applies ?? ""),
       };
     });
 }

@@ -48,7 +48,7 @@ Knowledge stays private per person for now; krajat4@gmail.com is the first Super
 - [x] Limit the connections an investigation sends to Review (5 per run, 8 waiting per hypothesis)
 - [x] Enforce in the database that a settled hypothesis's wording, mechanism, assumptions and falsifiers cannot be edited
 - [x] Extracted and generated hypotheses must arrive with a mechanism and a falsifier; otherwise recorded as a claim
-- [ ] Match more corpus sources to the register (21 of 29 have no family or reference code) and resolve citations written in words
+- [ ] Match more corpus sources to the register (21 of 29 have no family or reference code) and resolve citations written in words; until then, unknown provenance cannot satisfy the independent-support gate
 - [ ] Not yet checked: a failed model call during an investigation, phone layout of the new screens
 
 ## UI flow and design-system alignment (28 Dec 2026)

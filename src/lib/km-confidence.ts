@@ -52,7 +52,7 @@ export function confirmedEvidence(
     .filter((item): item is EvidenceItem => !!item && item.origin !== "generated");
 }
 
-/** Independent origins among a set of items: one source family, one repeated source, or a chain of repetition, is one voice. */
+/** Counts known lineages only; items without registered provenance cannot add an independent voice. */
 export function independentOrigins(
   items: readonly EvidenceItem[],
   sourceById: ReadonlyMap<string, EvidenceSource>,
@@ -62,7 +62,7 @@ export function independentOrigins(
   return countIndependentOrigins(
     items.map((item) => ({
       id: item.id,
-      origin: originKeys(sourceById.get(item.source_id ?? ""), item.id, item.details, index),
+      origin: originKeys(sourceById.get(item.source_id ?? ""), item.details, index),
     })),
     links
       .filter((l) => l.type === "derived_from" && l.status !== "rejected")

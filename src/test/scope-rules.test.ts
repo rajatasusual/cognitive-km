@@ -57,12 +57,17 @@ describe("scope of an accepted hypothesis (Phase 1.5, section 5)", () => {
 describe("where an answer's statement applies", () => {
   const idOf = (n: number) => (n === 1 ? "a" : undefined);
   it("carries the applicability of a statement that rests on recorded items", () => {
-    const [s] = resolveStatements([{ text: "Holds in large Irish programmes.", label: "validated", items: [1], applies: "different_scope" }], idOf);
+    const [s] = resolveStatements(
+      [{ text: "Holds in large Irish programmes.", label: "validated", items: [1], applies: "different_scope" }],
+      idOf,
+      new Set([1]),
+      new Set(),
+    );
     expect(s?.applicability).toBe("different_scope");
     expect(s?.unsupported).toBe(false);
   });
   it("gives no applicability to a statement with nothing behind it", () => {
-    const [s] = resolveStatements([{ text: "Holds everywhere.", label: "validated", items: [9], applies: "direct" }], idOf);
+    const [s] = resolveStatements([{ text: "Holds everywhere.", label: "validated", items: [9], applies: "direct" }], idOf, new Set(), new Set());
     expect(s?.unsupported).toBe(true);
     expect(s?.applicability).toBe("");
   });

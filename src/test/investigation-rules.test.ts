@@ -197,22 +197,39 @@ describe("what an investigation reads", () => {
 
   it("identifies an unchanged request so the saved report is reused, and a changed one so it is not", () => {
     const base = {
-      proposition: "p",
-      mechanism: "m",
-      assumptions: ["a"],
-      falsifiers: ["f"],
-      evidence: [
-        { id: "1", updated_at: "t1" },
-        { id: "2", updated_at: "t2" },
-      ],
+      request: { input: "complete prompt input", instructions: "prompt v1" },
+      hypothesis: { id: H, proposition: "p", mechanism: "m", assumptions: ["a"], falsifiers: ["f"] },
+      evidence: [{ id: "1", content: "evidence", updated_at: "t1" }, { id: "2", content: "more", updated_at: "t2" }],
+      relationships: [{ from: "1", to: H, type: "supports", status: "supported" }],
+      sources: [{ id: "s1", title: "Report", family: "family-a", reference_code: "SRC-001" }],
+      excludedRestricted: 2,
       includeRestricted: false,
       scope: "",
+      model: "model-a",
+      provider: "openrouter",
+      promptVersion: "1",
     };
-    const same = { ...base, evidence: [...base.evidence].reverse() };
-    expect(investigationFingerprint(same)).toBe(investigationFingerprint(base));
-    expect(investigationFingerprint({ ...base, falsifiers: ["f", "g"] })).not.toBe(investigationFingerprint(base));
+    expect(investigationFingerprint({ ...base, evidence: base.evidence.map((item) => ({ ...item })) })).toBe(
+      investigationFingerprint(base),
+    );
+    expect(investigationFingerprint({ ...base, request: { input: "complete prompt input", instructions: "prompt v2" } })).not.toBe(
+      investigationFingerprint(base),
+    );
+    expect(investigationFingerprint({ ...base, relationships: [{ ...base.relationships[0], status: "rejected" }] })).not.toBe(
+      investigationFingerprint(base),
+    );
+    expect(investigationFingerprint({ ...base, sources: [{ ...base.sources[0], family: "family-b" }] })).not.toBe(
+      investigationFingerprint(base),
+    );
     expect(investigationFingerprint({ ...base, includeRestricted: true })).not.toBe(investigationFingerprint(base));
-    expect(investigationFingerprint({ ...base, evidence: [{ id: "1", updated_at: "t9" }, base.evidence[1]!] })).not.toBe(
+    expect(investigationFingerprint({ ...base, excludedRestricted: 3 })).not.toBe(investigationFingerprint(base));
+    expect(investigationFingerprint({ ...base, evidence: [{ ...base.evidence[0], updated_at: "t9" }, base.evidence[1]!] })).not.toBe(
+      investigationFingerprint(base),
+    );
+    expect(investigationFingerprint({ ...base, model: "model-b" })).not.toBe(
+      investigationFingerprint(base),
+    );
+    expect(investigationFingerprint({ ...base, promptVersion: "2" })).not.toBe(
       investigationFingerprint(base),
     );
   });

@@ -36,32 +36,39 @@ export const Route = createFileRoute("/_authenticated/ask/$id")({
 });
 
 function Statement({ statement, items }: { statement: AnswerStatement; items: Map<string, AnswerItem> }) {
-  if (statement.unsupported) {
-    return (
-      <li>
-        <Panel variant="muted">
-          <Tag>Not found in your knowledge</Tag>
-          <p className="mt-1.5 text-sm text-muted-foreground">{statement.text}</p>
-        </Panel>
-      </li>
-    );
-  }
+  const unsupported =
+    statement.unsupported ||
+    !statement.item_ids.some((id) => items.get(id)?.origin !== "generated");
+  const references = [
+    ...statement.item_ids.map((id) => ({ id, kind: "supported" as const })),
+    ...statement.unverified_item_ids.map((id) => ({ id, kind: "unverified" as const })),
+    ...statement.proposal_item_ids.map((id) => ({ id, kind: "proposal" as const })),
+  ];
   return (
     <li>
       <Panel variant="muted">
         <div className="flex flex-wrap items-center gap-1.5">
           {statement.label ? <Tag>{statement.label}</Tag> : null}
+          {unsupported ? <Tag>No verified supporting evidence</Tag> : null}
+          {unsupported && statement.proposal_item_ids.length > 0 ? <Tag>Proposal, not evidence</Tag> : null}
           {APPLICABILITY_LABELS[statement.applicability] ? (
             <StatusBadge status="pending" label={APPLICABILITY_LABELS[statement.applicability]} />
           ) : null}
         </div>
         <p className="mt-1.5 text-sm leading-relaxed">{statement.text}</p>
         <ul className="mt-2 grid gap-1.5">
-          {statement.item_ids.map((id) => {
+          {references.map(({ id, kind }) => {
             const item = items.get(id);
+            const generated = item?.origin === "generated" || kind === "proposal";
             return (
               <li key={id} className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                <RelationshipChip verb="evidenced by" direction="outgoing" status="inferred" />
+                {generated ? (
+                  <Tag>Generated proposal — not evidence</Tag>
+                ) : kind === "supported" ? (
+                  <RelationshipChip verb="checked as support" direction="outgoing" status="inferred" />
+                ) : (
+                  <Tag>Cited, not verified as support</Tag>
+                )}
                 {item ? <Tag>{TYPE_LABELS[item.type as ObjectType] ?? item.type}</Tag> : null}
                 <Link to="/knowledge/$id" params={{ id }} className="ckm-link">
                   {item?.title ?? "A recorded item"}
@@ -163,7 +170,27 @@ function AnswerPage() {
         </Notice>
       )}
 
-      {answer.summary ? <p className="text-lg leading-snug">{answer.summary}</p> : null}
+      {answer.summary ? (
+        <div>
+          <p className="text-lg leading-snug">{answer.summary}</p>
+          {answer.summary_item_ids.length > 0 ? (
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {answer.summary_item_ids.map((id) => {
+                const item = items.get(id);
+                const generated = item?.origin === "generated";
+                return (
+                  <li key={id} className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    {generated ? <Tag>Generated proposal — not evidence</Tag> : <Tag>Checked summary source</Tag>}
+                    <Link to="/knowledge/$id" params={{ id }} className="ckm-link">
+                      {item?.title ?? "A recorded item"}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-(--ckm-space-2)">
         <h2 className="ckm-heading">The answer in {ANSWER_PARTS.length} parts</h2>

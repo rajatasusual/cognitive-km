@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Database } from "../src/integrations/supabase/types";
+import type { Database } from "../integrations/supabase/types";
 
 type TestSupabaseClient = SupabaseClient<Database, "public">;
 
@@ -476,6 +476,128 @@ describe("hosted Supabase knowledge cycle", () => {
       .delete()
       .eq("id", auditEntry.id);
     expect(auditDeleteError).not.toBeNull();
+  });
+
+  it("refuses to change hypothesis terms while an investigation is running", async () => {
+    const testOwner = owner;
+    const serviceClient = admin;
+    if (!testOwner || !serviceClient) throw new Error("Hosted-test users are not initialized.");
+    const hypothesis = await createObject(testOwner, {
+      type: "hypothesis",
+      title: `${marker} locked hypothesis`,
+      content: "A stable process improves measured output.",
+      details: { mechanism: "It reduces variation.", falsifiers: ["Variation remains unchanged."] },
+    });
+    const { error: runError } = await serviceClient.from("hypothesis_investigations").insert({
+      user_id: testOwner.id,
+      hypothesis_id: hypothesis.id,
+      fingerprint: "active-run",
+    });
+    if (runError) throw runError;
+
+    const { error: editError } = await testOwner.client
+      .from("knowledge_objects")
+      .update({ details: { mechanism: "It increases variation.", falsifiers: ["Variation remains unchanged."] } })
+      .eq("id", hypothesis.id);
+    expect(editError?.code).toBe("KM409");
+  });
+
+  it("refuses a hypothesis decision when the investigation fingerprint is stale", async () => {
+    const testOwner = owner;
+    const serviceClient = admin;
+    if (!testOwner || !serviceClient) throw new Error("Hosted-test users are not initialized.");
+    const hypothesis = await createObject(testOwner, {
+      type: "hypothesis",
+      title: `${marker} stale report hypothesis`,
+      content: "A stable process improves measured output.",
+      details: { mechanism: "It reduces variation.", falsifiers: ["Variation remains unchanged."] },
+    });
+    const { error: startError } = await testOwner.client.rpc("transition_hypothesis", {
+      _id: hypothesis.id,
+      _expected: "proposed",
+      _target: "under_investigation",
+    });
+    if (startError) throw startError;
+    const { data: run, error: insertError } = await serviceClient
+      .from("hypothesis_investigations")
+      .insert({ user_id: testOwner.id, hypothesis_id: hypothesis.id, fingerprint: "current-run-input" })
+      .select("id")
+      .single();
+    if (insertError) throw insertError;
+    const { error: finishError } = await serviceClient
+      .from("hypothesis_investigations")
+      .update({ status: "completed", result: { falsifier_results: [] } })
+      .eq("id", run.id);
+    if (finishError) throw finishError;
+
+    const sourceOne = await createSource(testOwner, `${marker} independent source one`);
+    const sourceTwo = await createSource(testOwner, `${marker} independent source two`);
+    for (const [sourceId, family] of [
+      [sourceOne.id, `${marker}-family-one`],
+      [sourceTwo.id, `${marker}-family-two`],
+    ] as const) {
+      const { error } = await testOwner.client.from("sources").update({ source_family: family }).eq("id", sourceId);
+      if (error) throw error;
+    }
+    const evidenceOne = await createObject(testOwner, {
+      type: "observation",
+      title: `${marker} independent evidence one`,
+      content: "The first source records the expected outcome.",
+      sourceId: sourceOne.id,
+    });
+    const evidenceTwo = await createObject(testOwner, {
+      type: "observation",
+      title: `${marker} independent evidence two`,
+      content: "The second source independently records the expected outcome.",
+      sourceId: sourceTwo.id,
+    });
+    const { data: links, error: linksError } = await testOwner.client
+      .from("relationships")
+      .insert([
+        { source_object_id: evidenceOne.id, target_object_id: hypothesis.id, type: "supports", origin: "human", status: "candidate" },
+        { source_object_id: evidenceTwo.id, target_object_id: hypothesis.id, type: "supports", origin: "human", status: "candidate" },
+      ])
+      .select("id");
+    if (linksError) throw linksError;
+    relationshipIds.push(...links.map((link) => link.id));
+    for (const evidence of [evidenceOne, evidenceTwo]) {
+      const { error } = await testOwner.client.rpc("set_evidence_status", {
+        _id: evidence.id,
+        _expected: "unverified",
+        _target: "supported",
+        _note: "Hosted stale-report fixture.",
+      });
+      if (error) throw error;
+    }
+    const { error: confirmLinksError } = await testOwner.client
+      .from("relationships")
+      .update({ status: "supported" })
+      .in("id", links.map((link) => link.id));
+    if (confirmLinksError) throw confirmLinksError;
+    const { error: directTransitionError } = await testOwner.client.rpc("transition_hypothesis", {
+      _id: hypothesis.id,
+      _expected: "under_investigation",
+      _target: "supported",
+    });
+    expect(directTransitionError?.code).toBe("KM409");
+
+    const { error: unauthorizedError } = await testOwner.client.rpc("transition_hypothesis_current", {
+      _id: hypothesis.id,
+      _user_id: testOwner.id,
+      _expected: "under_investigation",
+      _target: "supported",
+      _current_fingerprint: "older-input",
+    });
+    expect(unauthorizedError).not.toBeNull();
+
+    const { error: decisionError } = await serviceClient.rpc("transition_hypothesis_current", {
+      _id: hypothesis.id,
+      _user_id: testOwner.id,
+      _expected: "under_investigation",
+      _target: "supported",
+      _current_fingerprint: "older-input",
+    });
+    expect(decisionError?.code).toBe("KM409");
   });
 
   it("retains Phase 1 HNSW and monthly range-partitioned history contracts", async () => {
