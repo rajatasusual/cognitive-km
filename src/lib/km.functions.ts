@@ -15,9 +15,10 @@ import {
 import { resolveStatements, stripItemNumbers, type StoredAnswer } from "./km-answer";
 import { stepFormats } from "./km-exchange";
 import { readScopeDefinition, scopeLines } from "./km-governance";
-import { visibleObjects } from "./km-network";
+import { itemFacts, visibleObjects } from "./km-network";
 import {
   answerKnowledge,
+  answerCitationVerificationRequest,
   answerRequest,
   discoveryKnowledge,
   discoveryRequest,
@@ -602,12 +603,68 @@ export const askQuestion = createServerFn({ method: "POST" })
       );
 
       const idOf = (n: number) => chosen[n - 1]?.id;
+      const generatedNumbers = new Set(
+        chosen.flatMap((o, i) => (o.origin === "generated" ? [i + 1] : [])),
+      );
+      const verificationStatements = PART_KEYS.flatMap((part) =>
+        parsed.parts[part].flatMap((statement, index) => {
+          const numbers = [...new Set(statement.items)].filter(
+            (n) => !!chosen[n - 1] && !generatedNumbers.has(n),
+          );
+          if (numbers.length === 0) return [];
+          return [{
+            part,
+            index,
+            text: statement.text,
+            items: numbers.map((n) => itemFacts(network, chosen[n - 1]!, n)),
+          }];
+        }),
+      );
+      const summaryCandidates = chosen
+        .map((o, i) => ({ o, n: i + 1 }))
+        .filter(({ o }) => o.origin !== "generated");
+      const verification =
+        summaryCandidates.length > 0 || verificationStatements.length > 0
+          ? await runStructured(
+              answerCitationVerificationRequest(
+                JSON.stringify({
+                  question: data.question,
+                  summary: parsed.summary,
+                  summary_items: summaryCandidates.map(({ o, n }) => itemFacts(network, o, n)),
+                  statements: verificationStatements,
+                }),
+                formats.reply,
+              ),
+            )
+          : { summary_items: [], statements: [] };
+      const summaryVerifiedNumbers = new Set(
+        verification.summary_items.filter((n) => summaryCandidates.some((candidate) => candidate.n === n)),
+      );
+      const verifiedByStatement = new Map<string, Set<number>>();
+      for (const statement of verification.statements) {
+        const key = `${statement.part}:${statement.index}`;
+        const candidates = verificationStatements.find((candidate) => `${candidate.part}:${candidate.index}` === key);
+        if (!candidates) continue;
+        verifiedByStatement.set(
+          key,
+          new Set(statement.items.filter((n) => candidates.items.some((candidate) => candidate.n === n))),
+        );
+      }
       const parts: StoredAnswer["parts"] = {};
-      const cited = new Set<string>();
+      const cited = new Set<string>([...summaryVerifiedNumbers].map(idOf).filter((id): id is string => !!id));
       for (const key of PART_KEYS) {
-        const statements = resolveStatements(parsed.parts[key], idOf);
+        const statements = parsed.parts[key].flatMap((statement, index) =>
+          resolveStatements(
+            [statement],
+            idOf,
+            verifiedByStatement.get(`${key}:${index}`) ?? new Set<number>(),
+            generatedNumbers,
+          ),
+        );
         parts[key] = statements;
-        for (const s of statements) for (const id of s.item_ids) cited.add(id);
+        for (const s of statements) {
+          for (const id of [...s.item_ids, ...s.unverified_item_ids, ...s.proposal_item_ids]) cited.add(id);
+        }
       }
       const existing = new Set(network.linkKeys);
       const connections: StoredAnswer["proposals"]["connections"] = [];
@@ -645,7 +702,8 @@ export const askQuestion = createServerFn({ method: "POST" })
         });
 
       const answer: StoredAnswer = {
-        summary: stripItemNumbers(parsed.summary),
+        summary: summaryVerifiedNumbers.size > 0 ? stripItemNumbers(parsed.summary) : "",
+        summary_item_ids: [...summaryVerifiedNumbers].map((n) => idOf(n)!).filter(Boolean),
         parts,
         items: chosen
           .filter((o) => cited.has(o.id))
@@ -655,6 +713,7 @@ export const askQuestion = createServerFn({ method: "POST" })
             type: o.type,
             date: dateOf(o),
             source_title: sourceOf.get(o.source_id ?? "")?.title ?? null,
+            origin: o.origin,
           })),
         proposals: { connections, hypotheses },
       };

@@ -12,7 +12,14 @@ import {
   type ItemFacts,
 } from "@/lib/km-exchange";
 import { buildNetwork } from "@/lib/km-network";
-import { answerRequest, discoveryRequest, investigationKnowledge, investigationRequest, PART_KEYS } from "@/lib/km-prompts";
+import {
+  answerCitationVerificationRequest,
+  answerRequest,
+  discoveryRequest,
+  investigationKnowledge,
+  investigationRequest,
+  PART_KEYS,
+} from "@/lib/km-prompts";
 
 const item = (n: number, over: Partial<ItemFacts> = {}): ItemFacts => ({
   n,
@@ -171,6 +178,18 @@ describe("replies read from TOON", () => {
       hypotheses: [],
     };
     expect(answer.parse(decodeToonReply(encodeToonReply(said, answer.schema), answer.schema))).toEqual(said);
+  });
+
+  it("checks each answer citation against the specific statement and excludes generated items", () => {
+    const answer = answerRequest("q", "k", "json");
+    expect(answer.instructions).toContain('origin is "generated" are model proposals, never evidence');
+    const verify = answerCitationVerificationRequest(
+      JSON.stringify({ summary: "It improved.", summary_items: [{ n: 1, content: "It improved." }], statements: [] }),
+      "json",
+    );
+    const result = { summary_items: [1], statements: [{ part: PART_KEYS[0], index: 0, items: [1] }] };
+    expect(verify.parse(result)).toEqual(result);
+    expect(verify.instructions).toContain("merely mentioning the same subject is not enough");
   });
 
   it("asks for the same headers it can read", () => {

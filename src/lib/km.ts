@@ -390,11 +390,12 @@ export interface OriginSource {
   reference_code?: string | null | undefined;
 }
 
-/** Documents in one source family share an origin and speak with one voice. */
-export function originKey(source: OriginSource | null | undefined, itemId: string): string {
-  if (!source) return `item:${itemId}`;
+/** Documents in one source family share an origin. Unknown provenance has no countable origin. */
+export function originKey(source: OriginSource | null | undefined): string | null {
+  if (!source) return null;
   const family = (source.source_family ?? "").trim().toLowerCase();
-  return family ? `family:${family}` : `source:${source.id}`;
+  if (family) return `family:${family}`;
+  return (source.reference_code ?? "").trim() ? `source:${source.id}` : null;
 }
 
 /** The sources an item says it repeats: one entry per name, lower-cased, as the item recorded them. */
@@ -409,9 +410,6 @@ export function citedReferences(cites: string): string[] {
     ),
   ];
 }
-
-/** A short identifier such as "SRC-010" or "ADR-017", as opposed to a description in words. */
-const REFERENCE_CODE = /^[a-z]{1,12}[- ]?[0-9]{1,6}[a-z]?$/;
 
 export type ReferenceIndex = ReadonlyMap<string, readonly OriginSource[]>;
 
@@ -428,33 +426,39 @@ export function referenceIndex(sources: Iterable<OriginSource>): ReferenceIndex 
 
 /**
  * The origins an item speaks for. An item that names the source it repeats takes that source's
- * origin instead of its own document's: a named source the person holds gives its family or itself,
- * and an identifier nobody holds is an origin of its own, shared by everything that repeats it.
- * A description in words that matches no source changes nothing. The database function
- * independent_origin_count applies the same rule.
+ * origin instead of its own document's: a named source the person holds gives its family or itself.
+ * An unresolved citation, or an item without registered lineage, is unknown rather than a new
+ * independent origin. The database function independent_origin_count applies the same rule.
  */
 export function originKeys(
   source: OriginSource | null | undefined,
-  itemId: string,
   details: unknown,
   index: ReferenceIndex,
 ): string[] {
   const keys = new Set<string>();
-  for (const ref of citedReferences(readStatementDetails(details).cites)) {
+  const references = citedReferences(readStatementDetails(details).cites);
+  for (const ref of references) {
     const named = index.get(ref);
-    if (named) for (const s of named) keys.add(originKey(s, itemId));
-    else if (REFERENCE_CODE.test(ref)) keys.add(`cited:${ref}`);
+    if (named) {
+      for (const s of named) {
+        const key = originKey(s);
+        if (key) keys.add(key);
+      }
+    }
   }
-  return keys.size > 0 ? [...keys].sort() : [originKey(source, itemId)];
+  if (keys.size > 0) return [...keys].sort();
+  if (references.length > 0) return [];
+  const own = originKey(source);
+  return own ? [own] : [];
 }
 
 /**
- * Counts independent origins among supporting items. Items from the same source family,
- * repeating the same named source, or joined by an "is derived from" link, are one origin
- * however many documents repeat them. An item repeating several sources joins them into one.
+ * Counts known independent origins among supporting items. Items from the same source family,
+ * repeating the same named source, or joined by an "is derived from" link, are one origin. Items
+ * with unknown provenance contribute no origin.
  */
 export function countIndependentOrigins(
-  supporters: readonly { id: string; origin: string | readonly string[] }[],
+  supporters: readonly { id: string; origin: string | readonly string[] | null }[],
   derivedLinks: readonly (readonly [string, string])[] = [],
 ): number {
   const parent = new Map<string, string>();
@@ -465,8 +469,8 @@ export function countIndependentOrigins(
     parent.set(k, root);
     return root;
   };
-  const keysOf = (s: { origin: string | readonly string[] }): readonly string[] =>
-    typeof s.origin === "string" ? [s.origin] : s.origin;
+  const keysOf = (s: { origin: string | readonly string[] | null }): readonly string[] =>
+    typeof s.origin === "string" ? [s.origin] : (s.origin ?? []);
   const firstKey = new Map<string, string>();
   for (const s of supporters) {
     const [first, ...rest] = keysOf(s);

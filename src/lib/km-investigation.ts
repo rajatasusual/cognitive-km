@@ -56,25 +56,21 @@ export function evidenceNeighbourhood(
   return [...chosen].slice(0, maxItems);
 }
 
-/** Identifies a run by what it read, so an unchanged request returns the saved report. */
+/** Identifies a run by the complete request and context that produced it. */
 export function investigationFingerprint(parts: {
-  proposition: string;
-  mechanism: string;
-  assumptions: readonly string[];
-  falsifiers: readonly string[];
-  evidence: readonly { id: string; updated_at: string }[];
+  request: unknown;
+  hypothesis: unknown;
+  evidence: readonly unknown[];
+  relationships: readonly unknown[];
+  sources: readonly unknown[];
+  excludedRestricted: number;
   includeRestricted: boolean;
   scope: string;
+  model: string;
+  provider: string;
+  promptVersion: string;
 }): string {
-  const text = JSON.stringify([
-    parts.proposition,
-    parts.mechanism,
-    parts.assumptions,
-    parts.falsifiers,
-    [...parts.evidence].sort((a, b) => a.id.localeCompare(b.id)).map((e) => [e.id, e.updated_at]),
-    parts.includeRestricted,
-    parts.scope,
-  ]);
+  const text = JSON.stringify(parts);
   let a = 0x811c9dc5;
   let b = 0x1b873593;
   for (let i = 0; i < text.length; i += 1) {

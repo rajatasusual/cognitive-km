@@ -39,7 +39,7 @@ export function buildNetwork<O extends ObjectRow, S extends SourceRow, L extends
   const references = referenceIndex(sources);
   // An item that names the source it repeats is grouped with that source, not with the document it sits in.
   const originOf = (o: { id: string; source_id: string | null; details: unknown }) =>
-    originKeys(sourceOf.get(o.source_id ?? ""), o.id, o.details, references)[0] ?? `item:${o.id}`;
+    originKeys(sourceOf.get(o.source_id ?? ""), o.details, references)[0] ?? `item:${o.id}`;
   const restricted = (o: { source_id: string | null; details: unknown }) =>
     isRestricted(sourceOf.get(o.source_id ?? "")?.classification, o.details);
   return { objects, sources, relationships, linkKeys, sourceOf, dateOf, originOf, restricted };

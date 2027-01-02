@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { describeAiFailure, localModel, modelLabel, runStructured, selectProvider } from "./ai.server";
+import { configuredProvider, describeAiFailure, localModel, modelLabel, runStructured, selectProvider } from "./ai.server";
 import { HYPOTHESIS_STATES, readHypothesisDetails, readStatementDetails } from "./km";
 import { independentOrigins } from "./km-confidence";
 import { assembleInvestigation } from "./km-evidence";
@@ -10,7 +10,12 @@ import { stepFormats } from "./km-exchange";
 import { scopeDefinitionSchema } from "./km-governance";
 import { chooseSuggestions, investigationFingerprint } from "./km-investigation";
 import { visibleObjects } from "./km-network";
-import { investigationKnowledge, investigationRequest, investigationSelection } from "./km-prompts";
+import {
+  INVESTIGATION_PROMPT_VERSION,
+  investigationKnowledge,
+  investigationRequest,
+  investigationSelection,
+} from "./km-prompts";
 import { loadHypothesisNetwork, NO_SERVER_KEY_MESSAGE, recordModelEvents, serverWriter } from "./km-read.server";
 
 type Outcome = { ok: true } | { ok: false; error: string };
@@ -21,6 +26,80 @@ function refusal(error: { code?: string; message?: string } | null): string | nu
   if (error.code?.startsWith("KM")) return error.message ?? "That change was refused.";
   if (error.code === "42501") return "You are not permitted to make that change.";
   return null;
+}
+
+function investigationInputs(
+  network: Awaited<ReturnType<typeof loadHypothesisNetwork>>,
+  hypothesis: { id: string; title: string; content: string; details: unknown; updated_at: string; source_id: string | null },
+  scope: string,
+  includeRestricted: boolean,
+) {
+  const details = readHypothesisDetails(hypothesis.details);
+  const { kept, excluded } = visibleObjects(network, includeRestricted);
+  const candidates = kept.filter((o) => o.id !== hypothesis.id);
+  const byDate = investigationSelection(network, hypothesis, details, candidates, scope);
+  const formats = stepFormats("investigation", process.env["EXCHANGE_FORMAT"], localModel());
+  const request = investigationRequest(
+    { proposition: hypothesis.content || hypothesis.title, details, scope },
+    investigationKnowledge(formats.send, network, hypothesis.id, byDate),
+    formats.reply,
+  );
+  const includedIds = new Set([hypothesis.id, ...byDate.map((o) => o.id)]);
+  const sourceIds = new Set(
+    [hypothesis.source_id, ...byDate.map((o) => o.source_id)]
+      .filter((id): id is string => typeof id === "string"),
+  );
+  const relationships = network.relationships
+    .filter((link) => includedIds.has(link.source_object_id) || includedIds.has(link.target_object_id))
+    .map((link) => ({ ...link }))
+    .sort((a, b) =>
+      `${a.source_object_id}|${a.target_object_id}|${a.type}|${a.status}`.localeCompare(
+        `${b.source_object_id}|${b.target_object_id}|${b.type}|${b.status}`,
+      ),
+    );
+  const sources = network.sources
+    .filter((source) => sourceIds.has(source.id))
+    .map((source) => ({ ...source }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const fingerprint = investigationFingerprint({
+    request: {
+      step: request.step,
+      name: request.name,
+      instructions: request.instructions,
+      input: request.input,
+      schema: request.schema,
+      reply: request.reply,
+    },
+    hypothesis: {
+      id: hypothesis.id,
+      title: hypothesis.title,
+      content: hypothesis.content,
+      details,
+      updated_at: hypothesis.updated_at,
+    },
+    evidence: byDate.map((item) => ({
+      id: item.id,
+      type: item.type,
+      title: item.title,
+      content: item.content,
+      origin: item.origin,
+      epistemic_status: item.epistemic_status,
+      institutional_status: item.institutional_status,
+      source_id: item.source_id,
+      occurred_on: item.occurred_on,
+      details: item.details,
+      updated_at: item.updated_at,
+    })),
+    relationships,
+    sources,
+    excludedRestricted: excluded,
+    includeRestricted,
+    scope,
+    model: modelLabel(),
+    provider: configuredProvider() ?? "",
+    promptVersion: INVESTIGATION_PROMPT_VERSION,
+  });
+  return { details, byDate, excluded, request, fingerprint };
 }
 
 export const transitionHypothesisState = createServerFn({ method: "POST" })
@@ -45,15 +124,73 @@ export const transitionHypothesisState = createServerFn({ method: "POST" })
       if (!parsed.success) return { ok: false, error: "Describe the scope in which it holds." };
       scope = parsed.data;
     }
-    const { error } = await context.supabase.rpc("transition_hypothesis", {
-      _id: data.hypothesisId,
-      _expected: data.expected,
-      _target: data.targetState,
-      _rationale: data.rationale,
-      _exception: data.exception,
-      ...(scope ? { _scope: scope } : {}),
-      ...(data.investigationId ? { _investigation: data.investigationId } : {}),
-    });
+    let currentFingerprint: string | undefined;
+    if (data.targetState === "supported" || data.targetState === "contested") {
+      const { data: hypothesisRow, error: hypothesisError } = await context.supabase
+        .from("knowledge_objects")
+        .select("id,title,content,details,source_id,updated_at")
+        .eq("id", data.hypothesisId)
+        .eq("type", "hypothesis")
+        .maybeSingle();
+      if (hypothesisError) throw hypothesisError;
+      if (!hypothesisRow) return { ok: false, error: "That hypothesis no longer exists." };
+      const { data: latest, error: investigationError } = await context.supabase
+        .from("hypothesis_investigations")
+        .select("investigation_scope,include_restricted")
+        .eq("hypothesis_id", data.hypothesisId)
+        .eq("status", "completed")
+        .order("run_number", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (investigationError) throw investigationError;
+      if (!latest) return { ok: false, error: "Run a current investigation before making this decision." };
+      const network = await loadHypothesisNetwork(
+        context.supabase,
+        data.hypothesisId,
+        [
+          hypothesisRow.title,
+          hypothesisRow.content,
+          readHypothesisDetails(hypothesisRow.details).mechanism,
+          ...readHypothesisDetails(hypothesisRow.details).assumptions,
+          ...readHypothesisDetails(hypothesisRow.details).falsifiers,
+          latest.investigation_scope,
+        ].join(" "),
+      );
+      const current = investigationInputs(
+        network,
+        hypothesisRow,
+        latest.investigation_scope,
+        latest.include_restricted,
+      );
+      currentFingerprint = current.fingerprint;
+    }
+    let error: { code?: string; message?: string } | null;
+    if (currentFingerprint !== undefined) {
+      const writer = serverWriter();
+      if (!writer) return { ok: false, error: NO_SERVER_KEY_MESSAGE };
+      const result = await writer.rpc("transition_hypothesis_current", {
+        _id: data.hypothesisId,
+        _user_id: context.userId,
+        _expected: data.expected,
+        _target: data.targetState,
+        _current_fingerprint: currentFingerprint,
+        _rationale: data.rationale,
+        _exception: data.exception,
+        ...(data.investigationId ? { _investigation: data.investigationId } : {}),
+      });
+      error = result.error;
+    } else {
+      const result = await context.supabase.rpc("transition_hypothesis", {
+        _id: data.hypothesisId,
+        _expected: data.expected,
+        _target: data.targetState,
+        _rationale: data.rationale,
+        _exception: data.exception,
+        ...(scope ? { _scope: scope } : {}),
+        ...(data.investigationId ? { _investigation: data.investigationId } : {}),
+      });
+      error = result.error;
+    }
     const refused = refusal(error);
     if (refused) return { ok: false, error: refused };
     if (error) throw error;
@@ -117,24 +254,14 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
     );
     const hypothesis = network.objects.find((o) => o.id === data.hypothesisId && o.type === "hypothesis");
     if (!hypothesis) return { ok: false, error: "That hypothesis no longer exists." };
-    const { kept, excluded } = visibleObjects(network, data.includeRestricted);
-    const candidates = kept.filter((o) => o.id !== hypothesis.id);
-    if (candidates.length === 0) return { ok: false, error: "There is no other knowledge to investigate against yet." };
-
-    const byDate = investigationSelection(network, hypothesis, details, candidates, data.investigationScope ?? "");
-    if (byDate.length === 0) {
-      return { ok: false, error: "Nothing recorded relates to this hypothesis yet. Capture or connect evidence first." };
-    }
-
-    const fingerprint = investigationFingerprint({
-      proposition: hypothesis.content || hypothesis.title,
-      mechanism: details.mechanism,
-      assumptions: details.assumptions,
-      falsifiers: details.falsifiers,
-      evidence: byDate.map((o) => ({ id: o.id, updated_at: o.updated_at })),
-      includeRestricted: data.includeRestricted,
-      scope: data.investigationScope ?? "",
-    });
+    const prepared = investigationInputs(
+      network,
+      { ...hypothesisRow, id: hypothesis.id, details },
+      data.investigationScope ?? "",
+      data.includeRestricted,
+    );
+    const { byDate, excluded, request, fingerprint } = prepared;
+    if (byDate.length === 0) return { ok: false, error: "There is no other knowledge to investigate against yet." };
     if (!data.forceRefresh) {
       const { data: same, error } = await supabase
         .from("hypothesis_investigations")
@@ -175,7 +302,14 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
 
     const { data: run, error: runError } = await writer
       .from("hypothesis_investigations")
-      .insert({ user_id: userId, hypothesis_id: hypothesis.id, model: modelLabel(), fingerprint, include_restricted: data.includeRestricted })
+      .insert({
+        user_id: userId,
+        hypothesis_id: hypothesis.id,
+        model: modelLabel(),
+        fingerprint,
+        include_restricted: data.includeRestricted,
+        investigation_scope: data.investigationScope ?? "",
+      })
       .select("id,run_number")
       .single();
     if (runError) {
@@ -207,17 +341,9 @@ export const investigateHypothesis = createServerFn({ method: "POST" })
       await log("investigation_failed", `Run ${run.run_number}`);
     };
 
-    const formats = stepFormats("investigation", process.env["EXCHANGE_FORMAT"], localModel());
-
     let result;
     try {
-      const parsed = await runStructured(
-        investigationRequest(
-          { proposition: hypothesis.content || hypothesis.title, details, scope: data.investigationScope ?? "" },
-          investigationKnowledge(formats.send, network, hypothesis.id, byDate),
-          formats.reply,
-        ),
-      );
+      const parsed = await runStructured(request);
       const itemById = new Map(byDate.map((o) => [o.id, o]));
       result = assembleInvestigation({
         hypothesisId: hypothesis.id,

@@ -330,6 +330,7 @@ export type Database = {
           hypothesis_id: string
           id: string
           include_restricted: boolean
+          investigation_scope: string
           model: string | null
           result: Json | null
           run_number: number
@@ -345,6 +346,7 @@ export type Database = {
           hypothesis_id: string
           id?: string
           include_restricted?: boolean
+          investigation_scope?: string
           model?: string | null
           result?: Json | null
           run_number?: number
@@ -359,6 +361,7 @@ export type Database = {
           hypothesis_id?: string
           id?: string
           include_restricted?: boolean
+          investigation_scope?: string
           model?: string | null
           result?: Json | null
           run_number?: number
@@ -1402,6 +1405,19 @@ export type Database = {
           _rationale?: string
           _scope?: Json
           _target: string
+        }
+        Returns: Json
+      }
+      transition_hypothesis_current: {
+        Args: {
+          _current_fingerprint: string
+          _expected: string
+          _exception?: string
+          _id: string
+          _investigation?: string
+          _rationale?: string
+          _target: string
+          _user_id: string
         }
         Returns: Json
       }
