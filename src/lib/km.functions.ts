@@ -133,7 +133,7 @@ export const registerSourceUpload = createServerFn({ method: "POST" })
       if (cleanupError) {
         throw new Error(
           `Could not create a signed upload URL: ${error instanceof Error ? error.message : String(error)}. ` +
-            `The pending source could not be removed: ${cleanupError.message}`,
+          `The pending source could not be removed: ${cleanupError.message}`,
         );
       }
       throw error;
@@ -194,7 +194,16 @@ export const ingestUploadedSource = createServerFn({ method: "POST" })
       if (!blob) throw new Error("Storage download returned no file.");
 
       const bytes = new Uint8Array(await blob.arrayBuffer());
-      const contentHash = new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+      async function sha256Hex(bytes: BufferSource) {
+        // Ensure bytes is a BufferSource (e.g., Uint8Array or ArrayBuffer)
+        const hashBuffer = await crypto.subtle.digest("SHA-256", bytes);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      // Usage:
+      const contentHash = await sha256Hex(bytes);
+
       const { error: hashError } = await supabase
         .from("sources")
         .update({ content_hash: contentHash })
@@ -304,13 +313,13 @@ export const extractFromSource = createServerFn({ method: "POST" })
       const pageCitations =
         excerpt && pageRows.length > 0
           ? citationPages(
-              excerpt,
-              pageRows.map((page) => ({
-                pageNumber: page.page_number,
-                content: page.content,
-                provenance: {},
-              })),
-            )
+            excerpt,
+            pageRows.map((page) => ({
+              pageNumber: page.page_number,
+              content: page.content,
+              provenance: {},
+            })),
+          )
           : [];
       return {
         type,
