@@ -16,7 +16,8 @@
     "test:hosted": "vitest run --config vitest.hosted.config.ts",
     "typecheck:hosted": "tsc --noEmit -p tsconfig.hosted.json",
     "test:watch": "vitest",
-    "embeddings:backfill": "bun scripts/backfill-embeddings.ts"
+    "embeddings:backfill": "bun scripts/backfill-embeddings.ts",
+    "parser:dev": "cd parser-server && ./run.sh"
   },
   "overrides": {
     "rolldown": "1.2.1",

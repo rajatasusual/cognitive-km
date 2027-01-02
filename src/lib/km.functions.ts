@@ -260,7 +260,7 @@ async function tryEmbedKnowledgeObjects(
 
 export const extractFromSource = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ sourceId: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ sourceId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<AiResult> => {
     const { supabase } = context;
     const { data: source, error } = await supabase
@@ -374,7 +374,7 @@ export const extractFromSource = createServerFn({ method: "POST" })
 
 export const storeKnowledgeEmbeddings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ ids: z.array(z.string().uuid()).max(100) }).parse(d))
+  .validator((d) => z.object({ ids: z.array(z.string().uuid()).max(100) }).parse(d))
   .handler(async ({ data, context }) => ({
     embeddingUnavailable: await tryEmbedKnowledgeObjects(context.supabase, data.ids),
   }));
@@ -533,10 +533,8 @@ type AskResult =
 
 export const askQuestion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z
-      .object({ question: z.string().trim().min(5).max(600), includeRestricted: z.boolean() })
-      .parse(d),
+  .validator((d) =>
+    z.object({ question: z.string().trim().min(5).max(600), includeRestricted: z.boolean() }).parse(d),
   )
   .handler(async ({ data, context }): Promise<AskResult> => {
     const { supabase } = context;
