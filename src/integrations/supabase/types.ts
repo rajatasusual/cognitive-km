@@ -938,7 +938,9 @@ export type Database = {
         Row: {
           classification: string | null
           content: string
+          content_hash: string | null
           created_at: string
+          docling_json: Json | null
           document_date: string | null
           file_name: string | null
           id: string
@@ -946,8 +948,11 @@ export type Database = {
           kind: string
           notes: string
           owner: string | null
+          parse_error: string | null
+          parse_status: string
           reference_code: string | null
           scope: string | null
+          storage_path: string | null
           source_family: string | null
           title: string
           user_id: string
@@ -956,7 +961,9 @@ export type Database = {
         Insert: {
           classification?: string | null
           content: string
+          content_hash?: string | null
           created_at?: string
+          docling_json?: Json | null
           document_date?: string | null
           file_name?: string | null
           id?: string
@@ -964,8 +971,11 @@ export type Database = {
           kind?: string
           notes?: string
           owner?: string | null
+          parse_error?: string | null
+          parse_status?: string
           reference_code?: string | null
           scope?: string | null
+          storage_path?: string | null
           source_family?: string | null
           title: string
           user_id?: string
@@ -973,7 +983,9 @@ export type Database = {
         Update: {
           classification?: string | null
           content?: string
+          content_hash?: string | null
           created_at?: string
+          docling_json?: Json | null
           document_date?: string | null
           file_name?: string | null
           id?: string
@@ -981,13 +993,54 @@ export type Database = {
           kind?: string
           notes?: string
           owner?: string | null
+          parse_error?: string | null
+          parse_status?: string
           reference_code?: string | null
           scope?: string | null
+          storage_path?: string | null
           source_family?: string | null
           title?: string
           user_id?: string
         }
         Relationships: []
+      }
+      source_pages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          page_number: number
+          provenance: Json
+          source_id: string
+          user_id: string
+        }
+        Insert: {
+          content?: string
+          created_at?: string
+          id?: string
+          page_number: number
+          provenance?: Json
+          source_id: string
+          user_id?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          page_number?: number
+          provenance?: Json
+          source_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "source_pages_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       team_members: {
         Row: {

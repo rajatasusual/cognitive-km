@@ -103,8 +103,8 @@ export const objectEventsQuery = (id: string) =>
   });
 
 const SOURCE_COLUMNS =
-  "id,title,kind,created_at,document_date,source_family,reference_code,scope,classification,owner,file_name,notes,is_reference" as const;
-export type SourceSummary = Omit<Source, "content" | "user_id">;
+  "id,title,kind,created_at,document_date,source_family,reference_code,scope,classification,owner,file_name,notes,is_reference,storage_path,parse_status,parse_error" as const;
+export type SourceSummary = Omit<Source, "content" | "content_hash" | "docling_json" | "user_id">;
 
 export const sourcesQuery = queryOptions({
   queryKey: ["sources"],
@@ -181,7 +181,10 @@ export async function updateHypothesisDetails(
   object: Pick<KnowledgeObject, "id" | "title" | "epistemic_status" | "details">,
   patch: { mechanism: string; assumptions: string[]; falsifiers: string[] },
 ): Promise<void> {
-  const current = object.details && typeof object.details === "object" && !Array.isArray(object.details) ? object.details : {};
+  const current =
+    object.details && typeof object.details === "object" && !Array.isArray(object.details)
+      ? object.details
+      : {};
   const { error } = await supabase
     .from("knowledge_objects")
     .update({ details: { ...current, ...patch }, updated_at: new Date().toISOString() })
@@ -199,9 +202,18 @@ export async function updateHypothesisDetails(
 
 export type Investigation = Pick<
   Tables<"hypothesis_investigations">,
-  "id" | "hypothesis_id" | "run_number" | "status" | "result" | "model" | "error" | "created_at" | "completed_at"
+  | "id"
+  | "hypothesis_id"
+  | "run_number"
+  | "status"
+  | "result"
+  | "model"
+  | "error"
+  | "created_at"
+  | "completed_at"
 >;
-const INVESTIGATION_COLUMNS = "id,hypothesis_id,run_number,status,result,model,error,created_at,completed_at" as const;
+const INVESTIGATION_COLUMNS =
+  "id,hypothesis_id,run_number,status,result,model,error,created_at,completed_at" as const;
 
 export const investigationsQuery = (hypothesisId: string) =>
   queryOptions({
@@ -221,7 +233,9 @@ export const investigationsQuery = (hypothesisId: string) =>
 /** Runs the server has opened and not yet closed, started within the last ten minutes. */
 export const activeInvestigationsQuery = queryOptions({
   queryKey: ["investigations", "running"],
-  queryFn: async (): Promise<Pick<Investigation, "id" | "hypothesis_id" | "run_number" | "created_at">[]> => {
+  queryFn: async (): Promise<
+    Pick<Investigation, "id" | "hypothesis_id" | "run_number" | "created_at">[]
+  > => {
     const { data, error } = await supabase
       .from("hypothesis_investigations")
       .select("id,hypothesis_id,run_number,created_at")
@@ -337,7 +351,13 @@ export async function updateSource(
   source: Pick<Source, "id" | "title">,
   patch: Pick<
     TablesUpdate<"sources">,
-    "document_date" | "source_family" | "reference_code" | "scope" | "classification" | "owner" | "is_reference"
+    | "document_date"
+    | "source_family"
+    | "reference_code"
+    | "scope"
+    | "classification"
+    | "owner"
+    | "is_reference"
   >,
 ): Promise<void> {
   const { error } = await supabase.from("sources").update(patch).eq("id", source.id);
@@ -382,7 +402,11 @@ export const inquiryQuery = (id: string) =>
   queryOptions({
     queryKey: ["inquiries", id],
     queryFn: async (): Promise<Inquiry> => {
-      const { data, error } = await supabase.from("inquiries").select("*").eq("id", id).maybeSingle();
+      const { data, error } = await supabase
+        .from("inquiries")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
       if (error) throw error;
       if (!data) throw notFound();
       return data;

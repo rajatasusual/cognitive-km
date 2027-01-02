@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "parser:dev": "uv run docling-serve run --host 127.0.0.1 --port 8082",
     "preinstall": "npx only-allow bun",
     "build": "vite build",
     "build:dev": "vite build --mode development",
